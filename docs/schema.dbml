@@ -1,0 +1,154 @@
+// Balloon Booking API - database schema (dbdiagram.io / DBML)
+
+Enum pricing_mode {
+  per_passenger
+  per_flight
+}
+
+Enum flight_type {
+  regular
+  seasonal
+  one_off
+}
+
+Enum booking_status {
+  pending
+  confirmed
+  cancelled
+  expired
+}
+
+Enum payment_status {
+  pending
+  succeeded
+  declined
+  failed
+}
+
+Table pilots {
+  id integer [primary key]
+  first_name varchar [not null]
+  last_name varchar [not null]
+  email varchar [not null]
+  phone_number varchar [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table pilot_days_off {
+  id integer [primary key]
+  pilot_id integer [not null]
+  day_off date [not null]
+  reason varchar
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (pilot_id, day_off) [unique]
+  }
+
+  Note: 'A day off blocks ALL balloons of that pilot (availability query).'
+}
+
+Table customers {
+  id integer [primary key]
+  first_name varchar [not null]
+  last_name varchar [not null]
+  email varchar [not null, unique, note: 'no auth: same email = same customer']
+  phone_number varchar [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table balloons {
+  id integer [primary key]
+  pilot_id integer [not null]
+  review_profile_id integer [note: 'optional: not every balloon has a review profile']
+  title varchar [not null]
+  description text
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table balloon_photos {
+  id integer [primary key]
+  balloon_id integer [not null]
+  url varchar [not null]
+  sort_order integer
+  created_at timestamp
+  updated_at timestamp
+}
+
+Table review_profiles {
+  id integer [primary key]
+  source varchar [not null, note: 'e.g. trustpilot']
+  profile_name varchar [not null]
+  profile_url varchar [not null, note: 'real link, so it can be checked']
+  created_at timestamp
+  updated_at timestamp
+
+  Note: 'Reviews themselves are NOT stored, they are fetched from the mocked provider by profile.'
+}
+
+Table flights {
+  id integer [primary key]
+  balloon_id integer [not null]
+  title varchar [not null]
+  description text
+  price decimal(10,2) [not null]
+  pricing_mode pricing_mode [not null]
+  min_passengers integer [not null]
+  max_passengers integer [not null]
+  flight_type flight_type [not null]
+  season_start_month smallint [note: 'seasonal only, repeats yearly']
+  season_start_day smallint
+  season_end_month smallint
+  season_end_day smallint
+  created_at timestamp
+  updated_at timestamp
+
+  Note: '''
+  CHECK min_passengers >= 1 AND min_passengers <= max_passengers
+  CHECK season_* all set when flight_type = seasonal, otherwise all null
+  Season wraps New Year when start > end (e.g. Dec 1 -> Feb 28)
+  '''
+}
+
+Table bookings {
+  id integer [primary key]
+  customer_id integer [not null]
+  flight_id integer [not null]
+  balloon_id integer [not null, note: 'denormalized from flight, for the unique index']
+  flight_date date [not null]
+  passengers integer [not null]
+  total_price decimal(10,2) [not null, note: 'snapshot at booking time']
+  status booking_status [not null]
+  expires_at timestamp [note: 'hold deadline while pending']
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (balloon_id, flight_date) [unique, note: 'partial: WHERE status IN (pending, confirmed)']
+  }
+}
+
+Table payments {
+  id integer [primary key]
+  booking_id integer [not null]
+  status payment_status [not null]
+  amount decimal(10,2) [not null]
+  idempotency_key uuid [not null, unique, note: 'sent by client in Idempotency-Key header']
+  provider_reference varchar [note: 'id returned by the mocked provider']
+  created_at timestamp
+  updated_at timestamp
+}
+
+Ref pilot_days: pilot_days_off.pilot_id > pilots.id
+Ref pilot_balloons: balloons.pilot_id > pilots.id
+Ref balloon_photos_ref: balloon_photos.balloon_id > balloons.id
+Ref balloon_review_profile: balloons.review_profile_id > review_profiles.id
+Ref balloon_flights: flights.balloon_id > balloons.id
+Ref booking_customer: bookings.customer_id > customers.id
+Ref booking_flight: bookings.flight_id > flights.id
+Ref booking_balloon: bookings.balloon_id > balloons.id
+Ref payment_booking: payments.booking_id > bookings.id

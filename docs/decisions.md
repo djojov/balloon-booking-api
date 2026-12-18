@@ -1,0 +1,70 @@
+# Decisions & trade-offs
+
+A running log of design decisions. Each entry says what was decided and why.
+
+## Data model
+
+### Enums instead of lookup tables
+
+Pricing mode, flight type, booking status and payment status are C# enums mapped with EF Core, not separate tables.
+The code branches on these values, so adding a new one needs a code change anyway. Lookup tables would only add joins and seed data that must stay in sync with the code.
+
+### Bookings are per day (`flight_date`), not time ranges
+
+Every availability rule (pilot days off, one booking per balloon per day, seasons) works per day. Flight duration is a property of the flight, not of the booking. Time ranges would add overlap checks and timezone handling the requirements don't need.
+
+### One booking per balloon per day, enforced by the database
+
+`bookings` holds a denormalized `balloon_id` and has a **partial unique index** on `(balloon_id, flight_date) WHERE status IN (pending, confirmed)`.
+A unique constraint can't reach through `flight_id → flights.balloon_id`, so without the copied column two concurrent requests for different flights of the same balloon could both succeed. The partial filter makes sure cancelled and expired bookings don't block the day.
+
+### Seasonal flights repeat every year
+
+Season start/end are stored on the flight as month + day (no year). If start is after end, the season wraps over New Year (e.g. Dec 1 → Feb 28).
+Seasons live on the flight, not on the flight type, so different seasonal flights can have different seasons.
+
+### Pilot day off blocks all of that pilot's balloons
+
+`pilot_days_off` has a unique `(pilot_id, day_off)` and an optional reason. The availability query treats a pilot's day off as blocking every balloon they own.
+
+### Passenger limits live on the flight
+
+`min_passengers` and `max_passengers` are a business rule of each flight (e.g. a couples flight needs at least 2). A check constraint enforces `1 <= min <= max`. A basket capacity on the balloon was left out as unnecessary.
+
+### Photos as a separate table
+
+`balloon_photos` (url + sort order) instead of a blob column, because a balloon has a list of photos.
+
+### Review profiles, not stored reviews
+
+A balloon can optionally link to a `review_profiles` row (source, profile name, profile URL). The reviews themselves are fetched from the mocked third-party provider (TrustPilot) when a balloon is shown, not stored locally.
+
+## Booking & payment
+
+### Pending bookings hold the day, with an expiry
+
+Creating a booking puts it in `pending` with an `expires_at` deadline. While pending and not expired it blocks the day (like a temporary seat hold). A successful payment moves it to `confirmed`. When the deadline passes it becomes `expired` and the day is free again.
+Stale pending bookings are expired before a new booking is created (in the same transaction), so an expired hold never blocks a new customer.
+
+### A booking can have many payments
+
+`payments.booking_id` (one-to-many) instead of a join table, so a declined payment can be retried on the same booking.
+
+### Money as `decimal`
+
+Prices and amounts are `decimal(10,2)` everywhere (C# `decimal`, Postgres `numeric`), never floating point. Single currency for this project.
+
+### Price snapshot on the booking
+
+`bookings.total_price` is calculated when the booking is created (per passenger × passengers, or flat per flight), so later price changes don't change past bookings.
+
+### Idempotent payments
+
+Each payment request carries a client-generated UUID in an `Idempotency-Key` header, stored uniquely on `payments`. A repeated request (double click, client retry) returns the existing payment and doesn't charge twice.
+
+## Customers
+
+### Customers are matched by email
+
+There is no authentication, so a customer is identified by email (unique). Booking again with the same email reuses the existing customer.
+With real authentication this would be replaced by the authenticated user's identity.
