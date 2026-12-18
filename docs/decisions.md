@@ -2,6 +2,31 @@
 
 A running log of design decisions. Each entry says what was decided and why.
 
+## Project setup
+
+### One API project with feature folders, plus a test project
+
+`src/BalloonBooking.Api` holds everything, organized by feature folders (`Data/`, later `Features/...`). `tests/BalloonBooking.Api.Tests` is there for unit tests of the tricky rules (availability, season wrap-around, pricing).
+The app is small and timeboxed. Separate Domain/Infrastructure projects would add wiring without a real benefit here.
+
+### Minimal APIs instead of controllers
+
+Endpoints are grouped per feature with route groups and typed results. Less ceremony than controllers, and it fits feature folders naturally.
+
+### Config: appsettings for local dev, environment variables in Docker
+
+`appsettings.Development.json` has a localhost connection string, so `dotnet run` works against the Postgres from Docker Compose. In Docker, compose sets `ConnectionStrings__Default`, which overrides it.
+Every compose variable has a default (`${VAR:-default}`), so `docker compose up` works on a fresh clone without a `.env` file (the brief asks for no setup friction). `.env.example` lists what can be overridden.
+
+### Migrations applied on startup
+
+The API runs `Database.MigrateAsync()` before it starts listening, so `docker compose up` gives a ready database.
+That's fine with a single instance. With several instances, migrations would move to a separate step (migration bundle or a CI job).
+
+### Health check includes the database
+
+`/health` uses the built-in health checks with an EF Core `DbContext` check: `200 Healthy` when the database is reachable, `503 Unhealthy` when it isn't.
+
 ## Data model
 
 ### Enums instead of lookup tables
