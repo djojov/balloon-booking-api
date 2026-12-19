@@ -1,4 +1,5 @@
 using BalloonBooking.Api.Data;
+using BalloonBooking.Api.Data.Entities;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -6,7 +7,16 @@ var builder = WebApplication.CreateBuilder(args);
 var connectionString = builder.Configuration.GetConnectionString("Default")
     ?? throw new InvalidOperationException("Connection string 'Default' is not configured.");
 
-builder.Services.AddDbContext<AppDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddSingleton(TimeProvider.System);
+
+builder.Services.AddDbContext<AppDbContext>(options => options
+    .UseNpgsql(connectionString, npgsql => npgsql
+        // Native Postgres enums; labels become snake_case ('per_passenger').
+        .MapEnum<PricingMode>("pricing_mode")
+        .MapEnum<FlightType>("flight_type")
+        .MapEnum<BookingStatus>("booking_status")
+        .MapEnum<PaymentStatus>("payment_status"))
+    .UseSnakeCaseNamingConvention());
 
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("database");

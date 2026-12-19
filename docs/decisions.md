@@ -48,6 +48,11 @@ A unique constraint can't reach through `flight_id → flights.balloon_id`, so w
 Season start/end are stored on the flight as month + day (no year). If start is after end, the season wraps over New Year (e.g. Dec 1 → Feb 28).
 Seasons live on the flight, not on the flight type, so different seasonal flights can have different seasons.
 
+### Leap years and impossible season dates
+
+A season boundary only has to exist in *some* year, so Feb 29 is valid. The season check compares `(month, day)` pairs, which handles leap years without special cases: a season ending Feb 29 ends on Feb 28 in a non-leap year, and one starting Feb 29 starts on Mar 1.
+The database check only limits months to 1–12 and days to 1–31, so an impossible date like Feb 30 is left to app validation (the brief doesn't ask for more). A possible extra safety net is extending `ck_flights_season_range` with per-month limits (`day <= CASE month WHEN 2 THEN 29 WHEN 4, 6, 9, 11 THEN 30 ELSE 31 END`). `make_date(2000, month, day)` in a check would also work, but fails with a generic date error instead of a named constraint violation, and storing the boundaries as `date` with a dummy year would make every query ignore the year.
+
 ### Pilot day off blocks all of that pilot's balloons
 
 `pilot_days_off` has a unique `(pilot_id, day_off)` and an optional reason. The availability query treats a pilot's day off as blocking every balloon they own.
@@ -63,6 +68,13 @@ Seasons live on the flight, not on the flight type, so different seasonal flight
 ### Review profiles, not stored reviews
 
 A balloon can optionally link to a `review_profiles` row (source, profile name, profile URL). The reviews themselves are fetched from the mocked third-party provider (TrustPilot) when a balloon is shown, not stored locally.
+
+## EF Core mapping
+
+### Table names come from DbSet names, with an explicit name where the plural is irregular
+
+With the snake_case naming convention, a table is named after its `DbSet` property (`Pilots` → `pilots`), and only falls back to the class name when there is no `DbSet`.
+`PilotDayOff` is the one exception: the class name would give `pilot_day_off`, while the intended name `pilot_days_off` only comes from the `PilotDaysOff` DbSet. Its configuration sets `ToTable("pilot_days_off")` explicitly, so renaming or removing the DbSet can never silently rename the table.
 
 ## Booking & payment
 
