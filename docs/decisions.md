@@ -71,10 +71,59 @@ A balloon can optionally link to a `review_profiles` row (source, profile name, 
 
 ## EF Core mapping
 
+### Entities in `Data/Entities`, configuration in `Data/Configurations`
+
+Entities are plain classes without business logic, so they live next to the `DbContext`. Each entity has its own `IEntityTypeConfiguration<T>` (lengths, relationships, indexes, check constraints), picked up with `ApplyConfigurationsFromAssembly`. That keeps `AppDbContext` small and each table's rules in one file.
+
+### Shared `Entity` base with automatic timestamps
+
+Every table has `id`, `created_at` and `updated_at`, so they live on an abstract `Entity` base class (not mapped as an entity itself, so no table inheritance). `AppDbContext` sets the timestamps in `SaveChanges`/`SaveChangesAsync`, so no endpoint touches them, and an update can't overwrite `created_at`.
+The clock is an injected `TimeProvider`, so tests can use `FakeTimeProvider` (booking expiry depends on "now").
+`ExecuteUpdate`/`ExecuteDelete` bypass `SaveChanges` and must set `updated_at` themselves.
+
+### snake_case names via `EFCore.NamingConventions`
+
+`UseSnakeCaseNamingConvention()` turns `FlightDate` into `flight_date` for tables, columns, keys and indexes. Postgres folds unquoted names to lowercase, so PascalCase names would need quotes in every raw query. The package replaces mapping each name by hand.
+
+### Native Postgres enums
+
+The four enums are Postgres enum types (`CREATE TYPE booking_status AS ENUM ...`), mapped with Npgsql's `MapEnum`. The database rejects unknown values and SQL stays readable (`status IN ('pending', 'confirmed')`), unlike int-mapped enums that silently break when the C# enum is reordered.
+Adding a value needs a migration, which is a plus: changes show up in the migration history. Postgres can't easily remove or rename an enum value (the type has to be recreated).
+
 ### Table names come from DbSet names, with an explicit name where the plural is irregular
 
 With the snake_case naming convention, a table is named after its `DbSet` property (`Pilots` → `pilots`), and only falls back to the class name when there is no `DbSet`.
 `PilotDayOff` is the one exception: the class name would give `pilot_day_off`, while the intended name `pilot_days_off` only comes from the `PilotDaysOff` DbSet. Its configuration sets `ToTable("pilot_days_off")` explicitly, so renaming or removing the DbSet can never silently rename the table.
+
+### Money precision set once by convention
+
+`ConfigureConventions` maps every `decimal` to `numeric(10,2)`, so a new money column can't forget its precision.
+
+### String lengths
+
+Short text has a max length (names 100, email 254 (the maximum length of an email address), phone 32, titles 200, URLs 2048, review source 50, provider reference 100). Descriptions and the day-off reason are unbounded `text`. Limits keep garbage out of the database; the exact numbers aren't critical.
+
+### Composite foreign key keeps the copied `balloon_id` honest
+
+`bookings (flight_id, balloon_id)` references `flights (id, balloon_id)`, backed by an extra unique key on `flights`. The database guarantees a booking's copied `balloon_id` is its flight's real balloon, so the one-booking-per-balloon-per-day index can't be bypassed by a bug.
+Side effect: EF Core treats key columns as read-only, so a flight can't be moved to another balloon. That's intended, since a flight belongs to its balloon.
+
+### Emails are lowercased, and the database checks it
+
+Customers are matched by email, so the app lowercases emails before saving. A check constraint (`email = lower(email)`) makes the database refuse anything else, so the unique index can't be bypassed by different casing (`Ana@x.com` vs `ana@x.com`). Chosen over `citext` or a `lower(email)` index, which would hide the problem instead of keeping the data clean.
+
+### Delete behaviour: cascade only for children that can't exist alone
+
+Photos and pilot days off cascade with their parent. A balloon's review profile link is set to null when the profile is deleted. Everything else (balloons, flights, bookings, payments, customers) is `RESTRICT`, so a delete can never silently wipe out bookings or payment history.
+
+### Soft delete considered, deferred
+
+Nothing in the brief deletes data (catalogue data comes from seeding), so there's no soft delete for now. If management endpoints are added later: a `deleted_at` column on the catalogue tables only (pilots, balloons, flights, photos, review profiles, days off), a named EF Core query filter, and unique indexes made partial (`WHERE deleted_at IS NULL`). Never on bookings and payments, which have their own lifecycle through status, and not on customers, where a real "delete me" request (GDPR) means actually deleting or anonymizing.
+`RESTRICT` on foreign keys stays the safety net against accidental hard deletes.
+
+### Extra check constraints
+
+Besides the rules from the data model (passenger range, season fields), the database checks `flights.price >= 0`, `bookings.passengers >= 1`, `bookings.total_price >= 0` and `payments.amount > 0`. They're cheap and catch bugs that slip past validation.
 
 ## Booking & payment
 

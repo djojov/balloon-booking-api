@@ -8,7 +8,6 @@ Enum pricing_mode {
 Enum flight_type {
   regular
   seasonal
-  one_off
 }
 
 Enum booking_status {
@@ -27,21 +26,21 @@ Enum payment_status {
 
 Table pilots {
   id integer [primary key]
-  first_name varchar [not null]
-  last_name varchar [not null]
-  email varchar [not null]
-  phone_number varchar [not null]
-  created_at timestamp
-  updated_at timestamp
+  first_name varchar(100) [not null]
+  last_name varchar(100) [not null]
+  email varchar(254) [not null]
+  phone_number varchar(32) [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
 }
 
 Table pilot_days_off {
   id integer [primary key]
   pilot_id integer [not null]
   day_off date [not null]
-  reason varchar
-  created_at timestamp
-  updated_at timestamp
+  reason text
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
 
   indexes {
     (pilot_id, day_off) [unique]
@@ -52,40 +51,40 @@ Table pilot_days_off {
 
 Table customers {
   id integer [primary key]
-  first_name varchar [not null]
-  last_name varchar [not null]
-  email varchar [not null, unique, note: 'no auth: same email = same customer']
-  phone_number varchar [not null]
-  created_at timestamp
-  updated_at timestamp
+  first_name varchar(100) [not null]
+  last_name varchar(100) [not null]
+  email varchar(254) [not null, unique, note: 'no auth: same email = same customer; stored lowercase (CHECK email = lower(email))']
+  phone_number varchar(32) [not null]
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
 }
 
 Table balloons {
   id integer [primary key]
   pilot_id integer [not null]
   review_profile_id integer [note: 'optional: not every balloon has a review profile']
-  title varchar [not null]
+  title varchar(200) [not null]
   description text
-  created_at timestamp
-  updated_at timestamp
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
 }
 
 Table balloon_photos {
   id integer [primary key]
   balloon_id integer [not null]
-  url varchar [not null]
+  url varchar(2048) [not null]
   sort_order integer
-  created_at timestamp
-  updated_at timestamp
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
 }
 
 Table review_profiles {
   id integer [primary key]
-  source varchar [not null, note: 'e.g. trustpilot']
-  profile_name varchar [not null]
-  profile_url varchar [not null, note: 'real link, so it can be checked']
-  created_at timestamp
-  updated_at timestamp
+  source varchar(50) [not null, note: 'e.g. trustpilot']
+  profile_name varchar(200) [not null]
+  profile_url varchar(2048) [not null, note: 'real link, so it can be checked']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
 
   Note: 'Reviews themselves are NOT stored, they are fetched from the mocked provider by profile.'
 }
@@ -93,7 +92,7 @@ Table review_profiles {
 Table flights {
   id integer [primary key]
   balloon_id integer [not null]
-  title varchar [not null]
+  title varchar(200) [not null]
   description text
   price decimal(10,2) [not null]
   pricing_mode pricing_mode [not null]
@@ -104,12 +103,18 @@ Table flights {
   season_start_day smallint
   season_end_month smallint
   season_end_day smallint
-  created_at timestamp
-  updated_at timestamp
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  indexes {
+    (id, balloon_id) [unique, note: 'target of the composite FK from bookings']
+  }
 
   Note: '''
+  CHECK price >= 0
   CHECK min_passengers >= 1 AND min_passengers <= max_passengers
   CHECK season_* all set when flight_type = seasonal, otherwise all null
+  CHECK season months 1-12, days 1-31 (impossible dates like Feb 30: app validation)
   Season wraps New Year when start > end (e.g. Dec 1 -> Feb 28)
   '''
 }
@@ -123,13 +128,18 @@ Table bookings {
   passengers integer [not null]
   total_price decimal(10,2) [not null, note: 'snapshot at booking time']
   status booking_status [not null]
-  expires_at timestamp [note: 'hold deadline while pending']
-  created_at timestamp
-  updated_at timestamp
+  expires_at timestamptz [note: 'hold deadline while pending']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
 
   indexes {
     (balloon_id, flight_date) [unique, note: 'partial: WHERE status IN (pending, confirmed)']
   }
+
+  Note: '''
+  CHECK passengers >= 1
+  CHECK total_price >= 0
+  '''
 }
 
 Table payments {
@@ -138,9 +148,11 @@ Table payments {
   status payment_status [not null]
   amount decimal(10,2) [not null]
   idempotency_key uuid [not null, unique, note: 'sent by client in Idempotency-Key header']
-  provider_reference varchar [note: 'id returned by the mocked provider']
-  created_at timestamp
-  updated_at timestamp
+  provider_reference varchar(100) [note: 'id returned by the mocked provider']
+  created_at timestamptz [not null]
+  updated_at timestamptz [not null]
+
+  Note: 'CHECK amount > 0'
 }
 
 Ref pilot_days: pilot_days_off.pilot_id > pilots.id
@@ -149,6 +161,6 @@ Ref balloon_photos_ref: balloon_photos.balloon_id > balloons.id
 Ref balloon_review_profile: balloons.review_profile_id > review_profiles.id
 Ref balloon_flights: flights.balloon_id > balloons.id
 Ref booking_customer: bookings.customer_id > customers.id
-Ref booking_flight: bookings.flight_id > flights.id
+Ref booking_flight: bookings.(flight_id, balloon_id) > flights.(id, balloon_id) // composite FK: balloon_id must match the flight's balloon
 Ref booking_balloon: bookings.balloon_id > balloons.id
 Ref payment_booking: payments.booking_id > bookings.id
