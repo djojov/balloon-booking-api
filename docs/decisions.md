@@ -23,6 +23,11 @@ Every compose variable has a default (`${VAR:-default}`), so `docker compose up`
 The API runs `Database.MigrateAsync()` before it starts listening, so `docker compose up` gives a ready database.
 That's fine with a single instance. With several instances, migrations would move to a separate step (migration bundle or a CI job).
 
+### Scalar for browsable API docs, Development only
+
+The built-in OpenAPI document (`/openapi/v1.json`) is shown with Scalar (`Scalar.AspNetCore`) at `/scalar`. Since .NET 9 the template no longer ships Swagger UI, and Scalar is a common replacement: one package, two lines, useful while building and for a reviewer who wants to see the contract without importing anything.
+It's mapped only in Development, next to `MapOpenApi()`. The Postman collection stays the deliverable for walking through the full flow; Scalar is a reference view, not a replacement for it.
+
 ### Health check includes the database
 
 `/health` uses the built-in health checks with an EF Core `DbContext` check: `200 Healthy` when the database is reachable, `503 Unhealthy` when it isn't.
@@ -178,3 +183,27 @@ Each payment request carries a client-generated UUID in an `Idempotency-Key` hea
 
 There is no authentication, so a customer is identified by email (unique). Booking again with the same email reuses the existing customer.
 With real authentication this would be replaced by the authenticated user's identity.
+
+## API endpoints
+
+### Response DTOs per feature, never entities
+
+Each feature folder has its own response records (e.g. `Features/Balloons/BalloonResponses.cs`). Endpoints never return EF entities: an entity carries every column and navigation (a pilot's email and phone would leak into a public list), navigations form cycles the JSON serializer can't handle (`Balloon → Flights → Balloon`), and the API contract would change silently with the schema.
+Records hold plain values shaped for the response (`PilotName`, `CoverPhotoUrl`), not nested entities.
+
+### Queries in named static handlers, projected with `Select`
+
+Each endpoint is a named static method in the feature's `*Endpoints` class, with `AppDbContext` and `CancellationToken` injected as parameters. The route list stays easy to scan, and there is no service or repository layer for what is a single query.
+Queries project straight into the response record with `Select`, so only the needed columns are loaded, without `Include`, and results aren't tracked. Logic that is real or reused (availability) will get its own class instead.
+
+### Typed results
+
+Handlers return `TypedResults` (`Ok<T>`, later `Results<Ok<T>, NotFound>`) instead of `IResult`. The OpenAPI document reads the responses from the method signature, so it can't drift from the code and no `.Produces<>()` is needed.
+
+### Stable ordering
+
+Lists always have an explicit `OrderBy` (balloons by id), because SQL doesn't guarantee row order otherwise. The balloon's cover photo is the one with the lowest `sort_order`, with the photo id as a tiebreaker, since `sort_order` is nullable and not unique.
+
+### No pagination for now
+
+The brief doesn't ask for it and the catalogue is small, so list endpoints return everything. If the catalogue grows, `page`/`pageSize` query parameters (or keyset pagination on the id) can be added; the list would then be wrapped in a paged response (items + total or next cursor), which is a breaking change for clients, acceptable while there are none.

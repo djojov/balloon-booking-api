@@ -1,7 +1,9 @@
 using BalloonBooking.Api.Data;
 using BalloonBooking.Api.Data.Entities;
 using BalloonBooking.Api.Data.Seed;
+using BalloonBooking.Api.Features.Balloons;
 using Microsoft.EntityFrameworkCore;
+using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -52,8 +54,10 @@ await using (var scope = app.Services.CreateAsyncScope())
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.MapScalarApiReference(); // browsable API docs at /scalar
 }
 
 app.MapHealthChecks("/health");
+app.MapBalloonEndpoints();
 
 app.Run();
