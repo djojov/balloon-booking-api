@@ -204,6 +204,20 @@ Handlers return `TypedResults` (`Ok<T>`, later `Results<Ok<T>, NotFound>`) inste
 
 Lists always have an explicit `OrderBy` (balloons by id), because SQL doesn't guarantee row order otherwise. The balloon's cover photo is the one with the lowest `sort_order`, with the photo id as a tiebreaker, since `sort_order` is nullable and not unique.
 
+### Shallow nesting for flights
+
+A balloon's flights are listed at `GET /balloons/{balloonId}/flights`, a single flight lives at `GET /flights/{flightId}`. The balloon scopes the list, so it belongs in that URL; a flight id is already unique, so the detail URL doesn't need the balloon (no extra case for a flight requested under the wrong balloon, and the booking step only carries a `flightId`). The detail response includes `balloonId` to link back.
+Both routes return flights, so both live in `Features/Flights`, even though one starts with `/balloons`.
+An unknown balloon returns `404`, a balloon without flights returns `[]`. Route ids use `:int` constraints, so `/flights/abc` is a `404` instead of a binding error.
+
+### Enums as snake_case strings in JSON
+
+`JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)` is registered once with `ConfigureHttpJsonOptions`, so enums appear as `"per_passenger"`, the same labels as the Postgres enums. Strings are readable and don't break when the C# enum is reordered (same reason as the database mapping). The OpenAPI document uses the same options, so its enum schemas list the string values.
+
+### Seasons as month/day objects
+
+A flight's season is `{ "start": { "month": 6, "day": 1 }, "end": { "month": 7, "day": 31 } }`, and `null` for regular flights. It mirrors the stored month + day pairs without inventing a year, and keeps the fields typed instead of a string like `"06-01"` that clients would have to parse. Start after end means the season wraps over New Year, as in the data model.
+
 ### No pagination for now
 
 The brief doesn't ask for it and the catalogue is small, so list endpoints return everything. If the catalogue grows, `page`/`pageSize` query parameters (or keyset pagination on the id) can be added; the list would then be wrapped in a paged response (items + total or next cursor), which is a breaking change for clients, acceptable while there are none.

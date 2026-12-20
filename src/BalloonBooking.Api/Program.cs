@@ -1,7 +1,10 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using BalloonBooking.Api.Data;
 using BalloonBooking.Api.Data.Entities;
 using BalloonBooking.Api.Data.Seed;
 using BalloonBooking.Api.Features.Balloons;
+using BalloonBooking.Api.Features.Flights;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 
@@ -40,6 +43,11 @@ builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("database");
 
+// Enums as snake_case strings in JSON ("per_passenger"), matching the database labels.
+// The OpenAPI document picks this up too, so enum schemas list the string values.
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
@@ -59,5 +67,6 @@ if (app.Environment.IsDevelopment())
 
 app.MapHealthChecks("/health");
 app.MapBalloonEndpoints();
+app.MapFlightEndpoints();
 
 app.Run();
