@@ -125,6 +125,30 @@ Nothing in the brief deletes data (catalogue data comes from seeding), so there'
 
 Besides the rules from the data model (passenger range, season fields), the database checks `flights.price >= 0`, `bookings.passengers >= 1`, `bookings.total_price >= 0` and `payments.amount > 0`. They're cheap and catch bugs that slip past validation.
 
+## Seed data
+
+### Seeding with `UseAsyncSeeding`, Development only
+
+Demo data is added with EF Core's `UseSeeding`/`UseAsyncSeeding` (the standard since EF Core 9), which runs right after migrations. It's plain C# with navigations, so ids, foreign keys and timestamps are filled in automatically. `HasData` was rejected: it hardcodes ids and timestamps into migrations and is meant for static reference data.
+It seeds only when the database has no pilots, so a restart doesn't duplicate anything; `docker compose down -v` resets and reseeds. Both the sync (used by `dotnet ef database update`) and async (used on startup) callbacks call one shared method.
+Seeding is configured only when the environment is Development. A production database would never get demo data.
+
+### Relative dates in the seed
+
+Days off and bookings are relative to the day of seeding (today + 7, today + 10, …), so the demo scenarios stay in the future whenever the project is run. The Postman collection computes its dates the same way. Dates are fixed once the database is created, so a long-lived volume slowly drifts into the past; `down -v` refreshes it.
+
+### The seed covers every availability case
+
+Pricing per passenger and per flight; a couples flight with min 2; a summer seasonal flight and one wrapping New Year; a pilot with two balloons and a day off (blocks both); a confirmed booking (blocks its balloon for every flight that day) and a cancelled one (doesn't block); a balloon with a review profile and one without. Review profile URLs look real but point to made-up businesses, so the mocked reviews are never attached to a real company.
+
+### Npgsql type reload before seeding
+
+On a fresh database Npgsql loads the database's types when it first connects, before the migration creates the enum types. Seeding runs inside the same `Migrate` call, so it reloads the types first, otherwise inserting an enum value fails.
+
+### Mocks and demo data are for development only
+
+The seed data, the mocked payment provider and the mocked review provider exist because the brief asks for a self-contained demo. A production app would have neither: catalogue data comes from real management flows, and the mocks would be replaced by real integrations behind the same interfaces.
+
 ## Booking & payment
 
 ### Pending bookings hold the day, with an expiry
