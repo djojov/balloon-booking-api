@@ -276,6 +276,10 @@ The provider's data is mapped to our response in `Features/Balloons` (`BalloonRe
 `ReviewsOptions` (base URL, timeout) is validated on startup (`ValidateOnStart`), so a missing or malformed URL stops the app immediately instead of failing on the first balloon detail. In Development the URL points at the mock in the same app (`localhost:5099` with `dotnet run`, `localhost:8080` inside the container); outside Development it has to be configured, or the app won't start.
 `Microsoft.Extensions.Http.Resilience` (retry, circuit breaker, timeouts) was considered and deferred: the explicit version keeps the error handling visible, and the handler can be added later without changing the client's callers. Caching the reviews is deferred for the same reason.
 
+### The client is tested with a fake `HttpMessageHandler`
+
+`HttpClient` itself isn't mocked: the tests replace only the handler underneath it (the part that does the network call), so the real timeout, URL building and JSON parsing run. It's one small class, so no mocking library is needed. The tests cover the cases the mock provider can't trigger (connection failure, invalid JSON, a caller cancelling) without a server or a 10-second wait.
+
 ### Integrations and mocks have their own folders
 
 `Integrations/Reviews` holds the code that talks to the provider (typed client, options, the provider's JSON records). `Mocks/Trustpilot` holds the fake provider endpoints. Neither is a feature of our API: integrations are used by features, and mocks stand in for the outside world, so they stay out of `Features/`. A real provider would replace `Mocks/` without touching `Integrations/`.
