@@ -1,3 +1,5 @@
+using BalloonBooking.Api.Integrations.Reviews;
+
 namespace BalloonBooking.Api.Features.Balloons;
 
 /// <summary>A balloon in the list: enough to recognize it and pick one.</summary>
@@ -30,6 +32,16 @@ public record BalloonReviewsResponse(
     List<ReviewResponse> Items
 )
 {
+    public static BalloonReviewsResponse Available(string profileUrl, TrustpilotReviewsPayload payload) =>
+        new(
+            ReviewsStatus.Available,
+            profileUrl,
+            payload.BusinessUnit.TrustScore,
+            payload.BusinessUnit.NumberOfReviews.Total,
+            payload.Reviews
+                .Select(r => new ReviewResponse(r.Consumer.DisplayName, r.Stars, r.Title, r.Text, r.CreatedAt))
+                .ToList());
+
     public static BalloonReviewsResponse NotLinked() =>
         new(ReviewsStatus.NotLinked, null, null, null, []);
 

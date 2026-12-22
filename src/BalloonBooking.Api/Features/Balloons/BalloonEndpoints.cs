@@ -1,4 +1,5 @@
 using BalloonBooking.Api.Data;
+using BalloonBooking.Api.Integrations.Reviews;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -32,10 +33,11 @@ public static class BalloonEndpoints
         return TypedResults.Ok(balloons);
     }
 
-    private static async Task<Results<Ok<BalloonDetailResponse>, NotFound>> GetBalloonById(int balloonId, AppDbContext dbContext, CancellationToken ct)
+    private static async Task<Results<Ok<BalloonDetailResponse>, NotFound>> GetBalloonById(
+        int balloonId, AppDbContext dbContext, ReviewsClient reviewsClient, CancellationToken ct)
     {
-        // Projected into an anonymous type, not the response: the review profile URL is
-        // needed to build the reviews section, which doesn't come from the database.
+        // Projected into an anonymous type, not the response: the review profile is
+        // needed to fetch the reviews, which don't come from the database.
         var balloon = await dbContext.Balloons
             .Where(b => b.Id == balloonId)
             .Select(b => new
@@ -45,7 +47,9 @@ public static class BalloonEndpoints
                 b.Description,
                 PilotName = b.Pilot.FirstName + " " + b.Pilot.LastName,
                 PhotoUrls = b.Photos.OrderBy(p => p.SortOrder).ThenBy(p => p.Id).Select(p => p.Url).ToList(),
-                ReviewProfileUrl = b.ReviewProfile != null ? b.ReviewProfile.ProfileUrl : null,
+                ReviewProfile = b.ReviewProfile == null
+                    ? null
+                    : new { b.ReviewProfile.ExternalId, b.ReviewProfile.ProfileUrl },
             })
             .FirstOrDefaultAsync(ct);
 
@@ -54,10 +58,15 @@ public static class BalloonEndpoints
             return TypedResults.NotFound();
         }
 
-        // TODO (B4): call the review provider when a profile is linked.
-        var reviews = balloon.ReviewProfileUrl is null
-            ? BalloonReviewsResponse.NotLinked()
-            : BalloonReviewsResponse.Unavailable(balloon.ReviewProfileUrl);
+        var reviews = BalloonReviewsResponse.NotLinked();
+        if (balloon.ReviewProfile is { } profile)
+        {
+            // Null means the provider failed (the client logged why); the balloon is still shown.
+            var payload = await reviewsClient.GetReviewsAsync(profile.ExternalId, ct);
+            reviews = payload is null
+                ? BalloonReviewsResponse.Unavailable(profile.ProfileUrl)
+                : BalloonReviewsResponse.Available(profile.ProfileUrl, payload);
+        }
 
         return TypedResults.Ok(new BalloonDetailResponse(
             balloon.Id,

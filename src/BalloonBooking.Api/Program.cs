@@ -5,7 +5,10 @@ using BalloonBooking.Api.Data.Entities;
 using BalloonBooking.Api.Data.Seed;
 using BalloonBooking.Api.Features.Balloons;
 using BalloonBooking.Api.Features.Flights;
+using BalloonBooking.Api.Integrations.Reviews;
+using BalloonBooking.Api.Mocks.Trustpilot;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Scalar.AspNetCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -40,6 +43,23 @@ builder.Services.AddDbContext<AppDbContext>((serviceProvider, options) =>
     }
 });
 
+// Review provider: options validated at startup, so a missing or broken URL fails fast
+// instead of on the first balloon detail.
+builder.Services.AddOptions<ReviewsOptions>()
+    .BindConfiguration(ReviewsOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddHttpClient<ReviewsClient>((serviceProvider, client) =>
+{
+    var options = serviceProvider.GetRequiredService<IOptions<ReviewsOptions>>().Value;
+
+    // A trailing slash keeps the base path: without it, "…/mock/trustpilot" + "v1/…"
+    // would resolve to "…/mock/v1/…".
+    client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+});
+
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("database");
 
@@ -63,6 +83,9 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference(); // browsable API docs at /scalar
+
+    // Mocked third-party provider, called by our own client over HTTP.
+    app.MapTrustpilotMock();
 }
 
 app.MapHealthChecks("/health");

@@ -259,15 +259,21 @@ The review records live in `Features/Balloons`, not a `Features/Reviews` folder:
 
 The mocked review provider is a set of HTTP endpoints in the same app, shaped like the real provider's API and left out of the API docs. Our code calls it through a typed `HttpClient` (`IHttpClientFactory`), so timeouts, error status codes and JSON parsing are real, not simulated, and swapping in the real provider means changing the base URL.
 Rejected: an in-process fake class (simplest, but nothing about HTTP is exercised) and a separate mock container such as WireMock (most realistic, but another service, config and stub files to maintain). The mock runs inside the API, so `docker compose up` stays a single command.
+It has one endpoint, `GET /mock/trustpilot/v1/business-units/{id}/reviews?perPage=`, returning the business unit summary (trust score, review count) and the latest reviews together. The real TrustPilot API splits these into two calls; one call means one point of failure per balloon detail and less code, for little loss in realism. It validates `perPage` (1–100) like a real API would.
+The mock has its own records for the JSON it sends, and our client will have its own for what it reads, even though they look alike: in a real integration the provider owns its format, and the client only depends on the fields it uses.
 
 ### Mock failures are deterministic, and the seed covers every case
 
 The mock decides its answer by the profile's `external_id`: known ids return reviews, one returns `404` (profile not found), one returns `500` (provider error), and one answers slower than our timeout. An unknown id is a `404`, as with a real provider.
+The reviews themselves are fixed, hand-written data in `TrustpilotMockData`, not generated, so every run shows the same reviews and the mock stays easy to read.
 Random failures were rejected: they would make the Postman walkthrough flaky. The seed has a balloon for each case, plus balloons without a profile (`not_linked`), so every status can be shown on demand.
 
 ### Plain timeout and try/catch, no resilience pipeline (yet)
 
 The typed client has a short `HttpClient.Timeout`, and the client catches connection errors, timeouts, error status codes and invalid JSON, and turns them into `unavailable`. A cancellation by the caller is not caught: it means the request was aborted, not that the provider failed.
+The client returns the provider's data or `null`, and logs the reason itself, since it's the only place that knows it (status code, timeout, invalid JSON). JSON is read strictly (`RespectNullableAnnotations`), so a response missing a required field counts as invalid instead of showing up later as a null.
+The provider's data is mapped to our response in `Features/Balloons` (`BalloonReviewsResponse.Available`), not in the client: features depend on integrations, never the other way around.
+`ReviewsOptions` (base URL, timeout) is validated on startup (`ValidateOnStart`), so a missing or malformed URL stops the app immediately instead of failing on the first balloon detail. In Development the URL points at the mock in the same app (`localhost:5099` with `dotnet run`, `localhost:8080` inside the container); outside Development it has to be configured, or the app won't start.
 `Microsoft.Extensions.Http.Resilience` (retry, circuit breaker, timeouts) was considered and deferred: the explicit version keeps the error handling visible, and the handler can be added later without changing the client's callers. Caching the reviews is deferred for the same reason.
 
 ### Integrations and mocks have their own folders
