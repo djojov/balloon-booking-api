@@ -221,3 +221,35 @@ A flight's season is `{ "start": { "month": 6, "day": 1 }, "end": { "month": 7, 
 ### No pagination for now
 
 The brief doesn't ask for it and the catalogue is small, so list endpoints return everything. If the catalogue grows, `page`/`pageSize` query parameters (or keyset pagination on the id) can be added; the list would then be wrapped in a paged response (items + total or next cursor), which is a breaking change for clients, acceptable while there are none.
+
+### Balloon detail: pilot name only, no flights
+
+`GET /balloons/{balloonId}` returns the title, description, pilot name, all photos and the reviews section; an unknown balloon returns `404`.
+The pilot's email and phone stay out: customers book through the platform, not by contacting the pilot. Flights aren't repeated in the detail, because `GET /balloons/{balloonId}/flights` already lists them, and two shapes of the same list would have to be kept in sync.
+Photos are a plain list of URLs (`photoUrls`), ordered like the cover photo (`sort_order`, then id). The schema has nothing else per photo; if a caption or alt text is ever added, they'd become objects.
+
+### Project into an anonymous type when the response isn't only database data
+
+When a response needs values that don't come from the database (the balloon's reviews), the query projects into an anonymous type with everything it needs, including fields that aren't in the response (the review profile URL), and the response record is built afterwards. The query still loads only the needed columns and stays untracked.
+
+### Response-only enums live with their feature
+
+Enums in `Data/Entities` are stored data: database columns mapped to Postgres enum types. An enum that only exists in the API, like `ReviewsStatus`, is worked out per request and never stored, so it lives in the feature's response file. Putting it next to the entities would suggest a column that doesn't exist and invite tying the database to an API detail, the same separation as DTOs vs entities.
+
+## Reviews
+
+### Reviews are part of the balloon detail response
+
+The brief shows reviews as part of a balloon's details, and a customer should see everything at a glance in one call. A separate `GET /balloons/{balloonId}/reviews` would keep the detail fast and database-only, but cost the client a second request.
+The price is that the detail call now depends on an external service, so a provider failure must never fail the detail (see below).
+
+### The reviews section always has an explicit status
+
+`reviews` is never null. Its `status` is `available`, `not_linked` (the balloon has no review profile, no call is made) or `unavailable` (the provider failed or timed out). A `null` couldn't tell "no profile" apart from "provider down". On failure the detail still returns `200`, and the failure is logged, so an outage isn't hidden from us.
+The section carries the profile URL (also when the provider is down, so the customer can still open the profile), the average rating, the total count and the latest few reviews, like a review widget. The rating is a `decimal`, so a value like 4.6 shows exactly.
+The review records live in `Features/Balloons`, not a `Features/Reviews` folder: a feature folder owns its endpoints and their responses, and reviews have no endpoint of their own.
+
+### The review provider mock is real HTTP
+
+The mocked review provider is a set of HTTP endpoints in the same app, shaped like the real provider's API and left out of the API docs. Our code calls it through a typed `HttpClient` (`IHttpClientFactory`), so timeouts, error status codes and JSON parsing are real, not simulated, and swapping in the real provider means changing the base URL.
+Rejected: an in-process fake class (simplest, but nothing about HTTP is exercised) and a separate mock container such as WireMock (most realistic, but another service, config and stub files to maintain). The mock runs inside the API, so `docker compose up` stays a single command.
