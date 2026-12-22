@@ -74,6 +74,12 @@ The database check only limits months to 1–12 and days to 1–31, so an imposs
 
 A balloon can optionally link to a `review_profiles` row (source, profile name, profile URL). The reviews themselves are fetched from the mocked third-party provider (TrustPilot) when a balloon is shown, not stored locally.
 
+### Review profiles store the provider's id (`external_id`)
+
+`review_profiles.external_id` holds the id the provider uses for the business (TrustPilot's business unit id), unique per source. The client asks the provider by that id.
+Rejected: deriving the id from `profile_url`. It needs no migration, but ties our calls to the format of a URL that is meant for people, and hides the dependency. An explicit column makes it clear what the integration depends on and can be validated on its own. It was added in a separate migration, after the initial schema.
+The generated migration was edited by hand. As generated, it gave existing rows an empty default, so every existing profile would have collided on the unique `(source, external_id)` index. The migration instead adds the column as nullable, fills existing rows with a unique placeholder (`unresolved-<id>`; a migration can't ask the provider for real ids, and the provider answers an unknown id as "not found", so those reviews show as `unavailable` until fixed), then makes it `NOT NULL`. A fresh database is seeded with real ids.
+
 ## EF Core mapping
 
 ### Entities in `Data/Entities`, configuration in `Data/Configurations`
@@ -253,3 +259,17 @@ The review records live in `Features/Balloons`, not a `Features/Reviews` folder:
 
 The mocked review provider is a set of HTTP endpoints in the same app, shaped like the real provider's API and left out of the API docs. Our code calls it through a typed `HttpClient` (`IHttpClientFactory`), so timeouts, error status codes and JSON parsing are real, not simulated, and swapping in the real provider means changing the base URL.
 Rejected: an in-process fake class (simplest, but nothing about HTTP is exercised) and a separate mock container such as WireMock (most realistic, but another service, config and stub files to maintain). The mock runs inside the API, so `docker compose up` stays a single command.
+
+### Mock failures are deterministic, and the seed covers every case
+
+The mock decides its answer by the profile's `external_id`: known ids return reviews, one returns `404` (profile not found), one returns `500` (provider error), and one answers slower than our timeout. An unknown id is a `404`, as with a real provider.
+Random failures were rejected: they would make the Postman walkthrough flaky. The seed has a balloon for each case, plus balloons without a profile (`not_linked`), so every status can be shown on demand.
+
+### Plain timeout and try/catch, no resilience pipeline (yet)
+
+The typed client has a short `HttpClient.Timeout`, and the client catches connection errors, timeouts, error status codes and invalid JSON, and turns them into `unavailable`. A cancellation by the caller is not caught: it means the request was aborted, not that the provider failed.
+`Microsoft.Extensions.Http.Resilience` (retry, circuit breaker, timeouts) was considered and deferred: the explicit version keeps the error handling visible, and the handler can be added later without changing the client's callers. Caching the reviews is deferred for the same reason.
+
+### Integrations and mocks have their own folders
+
+`Integrations/Reviews` holds the code that talks to the provider (typed client, options, the provider's JSON records). `Mocks/Trustpilot` holds the fake provider endpoints. Neither is a feature of our API: integrations are used by features, and mocks stand in for the outside world, so they stay out of `Features/`. A real provider would replace `Mocks/` without touching `Integrations/`.

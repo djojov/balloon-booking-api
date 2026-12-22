@@ -81,10 +81,15 @@ Table balloon_photos {
 Table review_profiles {
   id integer [primary key]
   source varchar(50) [not null, note: 'e.g. trustpilot']
+  external_id varchar(100) [not null, note: 'id of the business at the provider, used to fetch reviews']
   profile_name varchar(200) [not null]
   profile_url varchar(2048) [not null, note: 'real link, so it can be checked']
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
+
+  indexes {
+    (source, external_id) [unique]
+  }
 
   Note: 'Reviews themselves are NOT stored, they are fetched from the mocked provider by profile.'
 }

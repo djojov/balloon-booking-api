@@ -483,6 +483,12 @@ namespace BalloonBooking.Api.Data.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("external_id");
+
                     b.Property<string>("ProfileName")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -507,6 +513,10 @@ namespace BalloonBooking.Api.Data.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_review_profiles");
+
+                    b.HasIndex("Source", "ExternalId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_review_profiles_source_external_id");
 
                     b.ToTable("review_profiles", (string)null);
                 });

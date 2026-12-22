@@ -73,18 +73,44 @@ public static class SeedData
     {
         var today = DateOnly.FromDateTime(timeProvider.GetUtcNow().UtcDateTime);
 
-        // Review profiles: one per business, two balloons have one, two don't.
+        // Review profiles: one per business. The external ids look like TrustPilot business
+        // unit ids; the mocked provider (Mocks/Trustpilot) decides its answer by them.
+        // Balloons 1 and 3 get reviews, 2 and 4 have no profile (not_linked),
+        // and 5-7 each trigger one provider failure (unavailable).
         var sunriseValleyReviews = new ReviewProfile
         {
             Source = "trustpilot",
+            ExternalId = "5f3a9c1e2b4d6a8f0c1e3a5b",
             ProfileName = "Sunrise Valley Balloons",
             ProfileUrl = "https://www.trustpilot.com/review/sunrise-valley-balloons.example",
         };
         var lavenderCloudReviews = new ReviewProfile
         {
             Source = "trustpilot",
+            ExternalId = "6a1b2c3d4e5f60718293a4b5",
             ProfileName = "Lavender Cloud Flights",
             ProfileUrl = "https://www.trustpilot.com/review/lavender-cloud-flights.example",
+        };
+        var notFoundReviews = new ReviewProfile // provider answers 404: profile not found
+        {
+            Source = "trustpilot",
+            ExternalId = "7b2c3d4e5f6071829304b5c6",
+            ProfileName = "Golden Horizon Balloons",
+            ProfileUrl = "https://www.trustpilot.com/review/golden-horizon-balloons.example",
+        };
+        var serverErrorReviews = new ReviewProfile // provider answers 500
+        {
+            Source = "trustpilot",
+            ExternalId = "8c3d4e5f607182930415c6d7",
+            ProfileName = "Blue Lagoon Ballooning",
+            ProfileUrl = "https://www.trustpilot.com/review/blue-lagoon-ballooning.example",
+        };
+        var slowReviews = new ReviewProfile // provider answers slower than our timeout
+        {
+            Source = "trustpilot",
+            ExternalId = "9d4e5f60718293041526d7e8",
+            ProfileName = "Morning Mist Air Tours",
+            ProfileUrl = "https://www.trustpilot.com/review/morning-mist-air-tours.example",
         };
 
         // Balloon 1: regular flights, per passenger and a per-flight couples flight (min 2).
@@ -199,6 +225,32 @@ public static class SeedData
             ],
         };
 
+        // Balloons 5-7: ordinary listings whose review profile makes the provider fail.
+        var goldenHorizon = new Balloon
+        {
+            Title = "Golden Horizon",
+            Description = "Relaxed morning flights over vineyards and rolling hills.",
+            ReviewProfile = notFoundReviews,
+            Photos = Photos("golden-horizon", 2),
+            Flights = [RegularFlight("Vineyard morning flight", "Drift over the vineyards at first light.", 170.00m)],
+        };
+        var blueLagoon = new Balloon
+        {
+            Title = "Blue Lagoon",
+            Description = "Flights along the lake shore with views of the lagoon.",
+            ReviewProfile = serverErrorReviews,
+            Photos = Photos("blue-lagoon", 2),
+            Flights = [RegularFlight("Lake shore flight", "Follow the shoreline and land by the water.", 190.00m)],
+        };
+        var morningMist = new Balloon
+        {
+            Title = "Morning Mist",
+            Description = "Early flights above the mist that fills the valley at dawn.",
+            ReviewProfile = slowReviews,
+            Photos = Photos("morning-mist", 2),
+            Flights = [RegularFlight("Above the mist flight", "Rise through the morning mist into clear sky.", 160.00m)],
+        };
+
         var pilots = new List<Pilot>
         {
             new()
@@ -227,6 +279,14 @@ public static class SeedData
                 PhoneNumber = "+381 60 777 8899",
                 Balloons = [northernStar],
                 DaysOff = [new PilotDayOff { DayOff = today.AddDays(14), Reason = "Pilot training" }],
+            },
+            new()
+            {
+                FirstName = "Marko",
+                LastName = "Jovanović",
+                Email = "marko.jovanovic@example.com",
+                PhoneNumber = "+381 60 222 3344",
+                Balloons = [goldenHorizon, blueLagoon, morningMist],
             },
         };
 
@@ -284,6 +344,18 @@ public static class SeedData
         db.Pilots.AddRange(pilots);
         db.Customers.Add(customer);
     }
+
+    // A plain per-passenger flight for balloons whose flights aren't part of a scenario.
+    private static Flight RegularFlight(string title, string description, decimal price) => new()
+    {
+        Title = title,
+        Description = description,
+        Price = price,
+        PricingMode = PricingMode.PerPassenger,
+        MinPassengers = 1,
+        MaxPassengers = 6,
+        FlightType = FlightType.Regular,
+    };
 
     // Working placeholder images; the seed in the URL keeps each picture stable.
     private static List<BalloonPhoto> Photos(string balloonSlug, int count) =>
