@@ -44,7 +44,8 @@ public static class FlightEndpoints
                     ? new FlightSeasonResponse(
                         new MonthDayResponse(f.SeasonStartMonth.Value, f.SeasonStartDay.Value),
                         new MonthDayResponse(f.SeasonEndMonth.Value, f.SeasonEndDay.Value))
-                    : null))
+                    : null,
+                null)) // availability: not checked yet
             .ToListAsync(ct);
 
         return TypedResults.Ok(flights);

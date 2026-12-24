@@ -283,3 +283,30 @@ The provider's data is mapped to our response in `Features/Balloons` (`BalloonRe
 ### Integrations and mocks have their own folders
 
 `Integrations/Reviews` holds the code that talks to the provider (typed client, options, the provider's JSON records). `Mocks/Trustpilot` holds the fake provider endpoints. Neither is a feature of our API: integrations are used by features, and mocks stand in for the outside world, so they stay out of `Features/`. A real provider would replace `Mocks/` without touching `Integrations/`.
+
+## Availability
+
+### The rules run in C#, not in SQL
+
+`FlightAvailability` is a static class without database access: the caller looks up the facts (pilot day off, active booking) and the class returns every reason that applies. An empty list means the flight is available.
+It can be unit tested without a database and reused when a booking is created. A balloon has only a few flights, so checking them in memory costs nothing. Rejected: one SQL query, where the season wrap-around and several reasons per flight would be hard to read and test.
+This check informs the customer, it doesn't reserve anything. The partial unique index on `bookings` stays the guarantee against double booking.
+
+### Availability extends the existing flight list
+
+`GET /balloons/{balloonId}/flights` takes optional `date` and `passengers` query parameters instead of having a separate availability endpoint. It's the same list with more information, and a second endpoint would mean keeping two shapes of it in sync.
+The parameters go together: both or neither, one alone is a `400`. No flight is ever filtered out; unavailable ones are returned with their reasons, as the brief asks.
+
+### Availability is a nested object, `null` when not checked
+
+Each flight in the list has `"availability": { "reasons": [...], "isAvailable": false }`, or `"availability": null` when the request had no date and passengers. One `null` clearly means "not checked"; flat fields would each need their own `null`.
+`isAvailable` is computed from the reasons, so the two can't contradict each other.
+
+### Reasons are enum codes
+
+`pilot_day_off`, `already_booked`, `out_of_season`, `group_too_small`, `group_too_large`, without a message text. Clients can branch on them and word (or translate) them as they like. All reasons that apply are returned, not just the first.
+The pilot's own note on a day off (`pilot_days_off.reason`) is private and never returned.
+
+### Past dates are a `400`
+
+A past date is bad input, not an unavailable flight. A UI would prevent picking one, but the backend has to validate it anyway. "Today" is the current UTC date, the same as in the seed.
