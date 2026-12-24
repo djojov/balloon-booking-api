@@ -242,6 +242,11 @@ When a response needs values that don't come from the database (the balloon's re
 
 Enums in `Data/Entities` are stored data: database columns mapped to Postgres enum types. An enum that only exists in the API, like `ReviewsStatus`, is worked out per request and never stored, so it lives in the feature's response file. Putting it next to the entities would suggest a column that doesn't exist and invite tying the database to an API detail, the same separation as DTOs vs entities.
 
+### Every error response has a problem details body
+
+`AddProblemDetails()` with `UseStatusCodePages()` gives error responses that would otherwise be empty (a `404`, an unparseable `date=abc`) the standard problem details JSON, so clients can read them the same way. `UseExceptionHandler()` does the same for unhandled exceptions: a generic `500` without internals, while the exception itself is logged. It is skipped in Development, where the developer exception page shows the stack trace instead.
+ASP.NET Core rejects an unparseable parameter before the handler runs, so that `400` has no `errors` list naming the parameter, unlike our own validation. In Development its body also contains exception details; in Production it's just the title and status. Rejected: reading `date` as a string and parsing it by hand, which gives the exact format but loses the date type in the OpenAPI document.
+
 ## Reviews
 
 ### Reviews are part of the balloon detail response
@@ -310,3 +315,12 @@ The pilot's own note on a day off (`pilot_days_off.reason`) is private and never
 ### Past dates are a `400`
 
 A past date is bad input, not an unavailable flight. A UI would prevent picking one, but the backend has to validate it anyway. "Today" is the current UTC date, the same as in the seed.
+
+### Invalid parameters return a validation problem
+
+A failed check on `date` or `passengers` returns `400` with the standard validation problem body (`TypedResults.ValidationProblem`), which names each bad parameter: `"errors": { "passengers": ["..."] }`. The parameters are checked before the balloon is looked up, so bad input never reaches the database.
+The checks are written by hand: "both or neither" and "not in the past" depend on each other and on the clock, and the built-in .NET 10 validation skips nullable value types like `DateOnly?` and `int?`.
+
+### Expired holds don't block a day
+
+An active booking is `confirmed`, or `pending` with `expires_at` in the future. The query compares the deadline itself, because an expired hold keeps the status `pending` until something updates it.

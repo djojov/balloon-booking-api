@@ -68,9 +68,22 @@ builder.Services.AddHealthChecks()
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
 
+// Error responses get a standard JSON body (RFC 9457) instead of an empty one.
+builder.Services.AddProblemDetails();
+
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
+
+// Unhandled exceptions become a plain 500 in the same format, without internals.
+// Development keeps the developer exception page, which shows the stack trace.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseExceptionHandler();
+}
+
+// Adds that body to error responses without one, e.g. a 404 or an unparseable query parameter.
+app.UseStatusCodePages();
 
 // Apply pending migrations on startup, so `docker compose up` is all it takes.
 await using (var scope = app.Services.CreateAsyncScope())

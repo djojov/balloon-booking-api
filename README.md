@@ -2,7 +2,7 @@
 
 Backend for a hot-air balloon ride booking platform. Customers browse balloons and their flights, check availability for a date and group size, book a flight and pay for it. No UI: everything runs through the API.
 
-> 🚧 Work in progress. The data model and design decisions are done; implementation is next.
+> 🚧 Work in progress. Browsing and availability work; booking, payment and the Postman collection come next.
 
 ## Features
 
@@ -24,11 +24,49 @@ Backend for a hot-air balloon ride booking platform. Customers browse balloons a
 
 ## Running
 
-_Coming soon:_ `docker compose up` with migrations and seed data applied automatically.
+You need Docker. From the project root:
+
+```
+docker compose up --build
+```
+
+This starts PostgreSQL and the API, applies the migrations and adds demo data.
+
+- API: http://localhost:8080
+- API docs (Scalar): http://localhost:8080/scalar
+- Health check: http://localhost:8080/health
+
+If a port is already in use, copy `.env.example` to `.env` and change it there.
+
+Demo bookings and days off are relative to the day the database was created. To start fresh, run `docker compose down -v` (this deletes the database) and then start again.
+
+## Endpoints
+
+| Endpoint | Returns |
+|---|---|
+| `GET /balloons` | all balloons |
+| `GET /balloons/{balloonId}` | one balloon, with its reviews |
+| `GET /balloons/{balloonId}/flights` | the balloon's flights |
+| `GET /balloons/{balloonId}/flights?date=2027-06-15&passengers=2` | the same list, with availability for that date and group size |
+| `GET /flights/{flightId}` | one flight |
+
+`date` (`yyyy-MM-dd`, today or later) and `passengers` go together. An unavailable flight looks like this:
+
+```json
+"availability": { "reasons": ["out_of_season", "group_too_large"], "isAvailable": false }
+```
+
+## Tests
+
+You need the .NET 10 SDK:
+
+```
+dotnet test
+```
 
 ## Documentation
 
 - [`docs/brief.pdf`](docs/brief.pdf): project brief
 - [`docs/schema.dbml`](docs/schema.dbml): database schema (created with [dbdiagram.io](https://dbdiagram.io))
-- [`docs/er-diagram.png`](docs/er-diagram.png): ER diagram
+- [`docs/ER_Diagram.png`](docs/ER_Diagram.png): ER diagram
 - [`docs/decisions.md`](docs/decisions.md): design decisions and trade-offs
