@@ -224,6 +224,20 @@ A real integration would test against the provider's own test mode (Stripe has o
 The timeout card is charged before the mock starts its slow answer. The caller gives up without knowing the result, which is the hard case in real payments. Repeating the request with the same idempotency key returns the original charge at once. A mock that times out without charging would hide the problem idempotency keys exist for.
 The key also covers declined charges (paying again needs a new key), and reusing a key for another card or amount is refused.
 
+### The payment client has four results
+
+`PaymentClient` returns `Succeeded`, `Declined`, `Failed` (the provider refused the request, nothing was charged) or `Unknown`. `ReviewsClient` returns `null` for every problem, but here the difference decides whether the customer may pay again.
+Everything that doesn't clearly say what happened is `Unknown`: a timeout, a connection error, a `5xx`, unreadable JSON, or a status code and body that disagree. Our mock never charges on a `500`, but a real provider doesn't promise that, and treating it as failed could charge the customer twice. The cost is that the customer has to repeat the same payment before trying another card.
+A `4xx` is `Failed`, except `408`, `409` and the error `idempotency_key_reused`: there, an earlier request with the same key may have charged the card. For the same reason the mock checks the key before the token.
+
+### No automatic retry of payments
+
+The client reports `Unknown` and the caller repeats the payment with the same key. Retrying inside the client would hide short outages, but makes the customer wait longer and needs a library or our own loop. Same choice as for reviews.
+
+### The payment client is also tested against the mock
+
+Besides the fake `HttpMessageHandler` tests, a few tests run the client against the mock over real HTTP. They have separate records for the same JSON, so only running them together shows that they match.
+
 ### The mock remembers charges in memory
 
 They are lost when the app restarts. Keeping them in our database would mix the provider's data with ours; a real provider has its own storage.

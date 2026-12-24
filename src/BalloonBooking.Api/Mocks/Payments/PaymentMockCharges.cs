@@ -34,5 +34,10 @@ public class PaymentMockCharges
         return (stored.Charge, IsNew: ReferenceEquals(stored, created));
     }
 
+    /// <summary>Whether the key already belongs to a charge with a different card or amount.</summary>
+    public bool IsUsedForAnotherCharge(string idempotencyKey, string? token, decimal amount) =>
+        _entries.TryGetValue(idempotencyKey, out var stored)
+        && (stored.Token != token || stored.Charge.Amount != amount);
+
     private sealed record Entry(string Token, PaymentMockCharge Charge);
 }

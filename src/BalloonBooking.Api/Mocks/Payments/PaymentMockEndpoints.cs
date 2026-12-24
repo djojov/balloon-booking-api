@@ -64,6 +64,12 @@ public static class PaymentMockEndpoints
             return Error("invalid_amount", "The amount must be greater than 0.");
         }
 
+        // Before the token is checked: "invalid token" would suggest nothing was charged with this key.
+        if (charges.IsUsedForAnotherCharge(idempotencyKey, request.Token, request.Amount.Value))
+        {
+            return KeyReused();
+        }
+
         var card = PaymentMockData.Cards.Find(c => c.Token == request.Token);
         if (card is null)
         {
@@ -80,7 +86,7 @@ public static class PaymentMockEndpoints
 
         if (charges.Charge(idempotencyKey, card, request.Amount.Value) is not var (charge, isNew))
         {
-            return Error("idempotency_key_reused", "The key was already used for a different charge.");
+            return KeyReused(); // a simultaneous request got in after the check above
         }
 
         // The card is already charged when this delay starts, so a client that gives up doesn't
@@ -94,6 +100,9 @@ public static class PaymentMockEndpoints
             ? TypedResults.Ok(charge)
             : TypedResults.Json(charge, statusCode: StatusCodes.Status402PaymentRequired);
     }
+
+    private static BadRequest<PaymentMockError> KeyReused() =>
+        Error("idempotency_key_reused", "The key was already used for a different charge.");
 
     private static BadRequest<PaymentMockError> Error(string code, string message) =>
         TypedResults.BadRequest(new PaymentMockError(code, message));

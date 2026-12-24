@@ -1,4 +1,4 @@
-namespace BalloonBooking.Api.Tests.Integrations.Reviews;
+namespace BalloonBooking.Api.Tests.Integrations;
 
 /// <summary>
 /// Replaces the network: HttpClient hands it the request, and the test decides the outcome

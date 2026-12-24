@@ -5,6 +5,7 @@ using BalloonBooking.Api.Data.Seed;
 using BalloonBooking.Api.Features.Balloons;
 using BalloonBooking.Api.Features.Bookings;
 using BalloonBooking.Api.Features.Flights;
+using BalloonBooking.Api.Integrations.Payments;
 using BalloonBooking.Api.Integrations.Reviews;
 using BalloonBooking.Api.Mocks.Payments;
 using BalloonBooking.Api.Mocks.Trustpilot;
@@ -57,6 +58,20 @@ builder.Services.AddHttpClient<ReviewsClient>((serviceProvider, client) =>
 
     // A trailing slash keeps the base path: without it, "…/mock/trustpilot" + "v1/…"
     // would resolve to "…/mock/v1/…".
+    client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
+    client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
+});
+
+// Payment provider: same setup as the review provider.
+builder.Services.AddOptions<PaymentsOptions>()
+    .BindConfiguration(PaymentsOptions.SectionName)
+    .ValidateDataAnnotations()
+    .ValidateOnStart();
+
+builder.Services.AddHttpClient<PaymentClient>((serviceProvider, client) =>
+{
+    var options = serviceProvider.GetRequiredService<IOptions<PaymentsOptions>>().Value;
+
     client.BaseAddress = new Uri(options.BaseUrl.TrimEnd('/') + "/");
     client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
 });

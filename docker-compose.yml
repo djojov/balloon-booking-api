@@ -24,8 +24,9 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
       ConnectionStrings__Default: "Host=db;Port=5432;Database=${POSTGRES_DB:-balloon_booking};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-postgres};Gss Encryption Mode=Disable"
-      # The mocked review provider is served by the API itself, on its port inside the container.
+      # The mocked providers are served by the API itself, on its port inside the container.
       Reviews__BaseUrl: "http://localhost:8080/mock/trustpilot/"
+      Payments__BaseUrl: "http://localhost:8080/mock/payments/"
     ports:
       - "${API_PORT:-8080}:8080"
     depends_on:
