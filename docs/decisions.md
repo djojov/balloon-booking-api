@@ -134,7 +134,7 @@ Nothing in the brief deletes data (catalogue data comes from seeding), so there'
 
 ### Extra check constraints
 
-Besides the rules from the data model (passenger range, season fields), the database checks `flights.price >= 0`, `bookings.passengers >= 1`, `bookings.total_price >= 0` and `payments.amount > 0`. They're cheap and catch bugs that slip past validation.
+Besides the rules from the data model (passenger range, season fields), the database checks `flights.price > 0`, `bookings.passengers >= 1`, `bookings.total_price >= 0` and `payments.amount > 0`. They're cheap and catch bugs that slip past validation.
 
 ## Seed data
 
@@ -182,6 +182,28 @@ Prices and amounts are `decimal(10,2)` everywhere (C# `decimal`, Postgres `numer
 ### Idempotent payments
 
 Each payment request carries a client-generated UUID in an `Idempotency-Key` header, stored uniquely on `payments`. A repeated request (double click, client retry) returns the existing payment and doesn't charge twice.
+
+### Flights can't be free
+
+`flights.price` must be greater than 0 (it was `>= 0`). A payment must be more than 0, so a free booking could never be paid and would always expire. Rejected: confirming free bookings immediately, an extra path the brief doesn't ask for.
+
+### A `BookingService` for the logic, the endpoint only does HTTP
+
+Creating a booking checks the rules, expires old holds, finds the customer, sets the price and handles a race, so it lives in `BookingService` instead of the handler. The service returns a `CreateBookingResult` (created, flight not found, unavailable with reasons) and knows nothing about status codes; the endpoint maps each result to a response. These outcomes are expected, so they are return values, not exceptions.
+It uses `AppDbContext` directly and has no interface, since there is only one implementation. Plain queries stay in the handlers. Pricing is a small static class (`BookingPrice`), like `FlightAvailability`.
+
+### The hold is 15 minutes, set in configuration
+
+`Bookings:HoldMinutes`, validated on startup like the review settings.
+
+### The index decides who gets the day
+
+The availability check runs first and gives complete reasons, but two requests can both pass it. The partial unique index then refuses the second insert, and the service turns that one constraint violation into `already_booked`. Any other database error stays an error.
+The index can't look at the clock, so an expired hold for that balloon and day is marked `expired` in the same transaction, before the insert.
+
+### The customer is inserted with `ON CONFLICT DO NOTHING`
+
+Two simultaneous first bookings with the same email would both find no customer, and the second insert would fail on the unique email. `INSERT ... ON CONFLICT (email) DO NOTHING`, followed by a select, handles that without a retry. EF Core has no equivalent, so it's the one raw SQL statement here; the values are sent as parameters.
 
 ## Customers
 
@@ -252,6 +274,21 @@ Enums in `Data/Entities` are stored data: database columns mapped to Postgres en
 
 `AddProblemDetails()` with `UseStatusCodePages()` gives error responses that would otherwise be empty (a `404`, an unparseable `date=abc`) the standard problem details JSON, so clients can read them the same way. `UseExceptionHandler()` does the same for unhandled exceptions: a generic `500` without internals, while the exception itself is logged. It is skipped in Development, where the developer exception page shows the stack trace instead.
 ASP.NET Core rejects an unparseable parameter before the handler runs, so that `400` has no `errors` list naming the parameter, unlike our own validation. In Development its body also contains exception details; in Production it's just the title and status. Rejected: reading `date` as a string and parsing it by hand, which gives the exact format but loses the date type in the OpenAPI document.
+
+### Request bodies use the built-in validation
+
+`AddValidation()` checks the attributes on the request record before the handler runs and returns every failed field in one `400`. "Not in the past" is a custom attribute (`NotInPastAttribute`), which gets the clock from the validation context.
+Required numbers and dates are nullable (`[Required] DateOnly?`). As a plain `DateOnly`, a missing date would become `0001-01-01` and be reported as "in the past" instead of "required".
+Field names in `errors` are camelCase (`DictionaryKeyPolicy`), matching what the client sent. The flight list keeps its handwritten checks, because "both or neither" involves two parameters.
+
+### Status codes for a booking that can't be made
+
+`400`: the input is invalid by itself. `404`: the flight doesn't exist. `422`: valid input that breaks the flight's rules (`group_too_small`, `group_too_large`, `out_of_season`). `409`: conflicts with the current state of that day (`already_booked`, `pilot_day_off`).
+With mixed reasons `422` wins, because the request would fail even if the day became free. `409` and `422` have the same body: problem details with a `reasons` list of the codes used by the flight list. Rejected: `409` for everything, which is simpler but hides what kind of problem it is.
+
+### Bookings have integer ids and show no personal data
+
+Ids are sequential and there is no authentication, so anyone can try them. The booking response leaves out the name, email and phone; the flight, date, price and status stay visible. Rejected: a random public reference, which can't be guessed but needs another column. Real authentication would solve it properly.
 
 ## Reviews
 
@@ -330,3 +367,10 @@ The checks are written by hand: "both or neither" and "not in the past" depend o
 ### Expired holds don't block a day
 
 An active booking is `confirmed`, or `pending` with `expires_at` in the future. The query compares the deadline itself, because an expired hold keeps the status `pending` until something updates it.
+
+## Testing
+
+### Booking tests run against a real Postgres (Testcontainers)
+
+Expired holds and two customers racing for one day depend on a Postgres partial index, so an in-memory database would prove nothing. `Testcontainers.PostgreSql` starts a temporary Postgres, applies the real migrations and removes it afterwards. The cost is that `dotnet test` needs Docker running, which the project needs anyway.
+The race test holds a rival's insert uncommitted until ours is waiting on it, so it hits the index every time instead of depending on luck. The Postgres setup is shared with the app (`UseAppDatabase`), so the tests can't use a different mapping.

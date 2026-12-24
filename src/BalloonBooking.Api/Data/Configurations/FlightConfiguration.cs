@@ -10,7 +10,7 @@ public class FlightConfiguration : IEntityTypeConfiguration<Flight>
     {
         builder.ToTable(t =>
         {
-            t.HasCheckConstraint("ck_flights_price", "price >= 0");
+            t.HasCheckConstraint("ck_flights_price", "price > 0");
 
             t.HasCheckConstraint("ck_flights_passengers",
                 "min_passengers >= 1 AND min_passengers <= max_passengers");

@@ -116,7 +116,7 @@ Table flights {
   }
 
   Note: '''
-  CHECK price >= 0
+  CHECK price > 0
   CHECK min_passengers >= 1 AND min_passengers <= max_passengers
   CHECK season_* all set when flight_type = seasonal, otherwise all null
   CHECK season months 1-12, days 1-31 (impossible dates like Feb 30: app validation)

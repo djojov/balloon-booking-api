@@ -1,6 +1,5 @@
 using System.ComponentModel;
 using BalloonBooking.Api.Data;
-using BalloonBooking.Api.Data.Entities;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -68,19 +67,7 @@ public static class FlightEndpoints
         }
 
         // The same for every flight of the balloon, so looked up once.
-        var balloonDay = await dbContext.Balloons
-            .Where(b => b.Id == balloonId)
-            .Select(b => new
-            {
-                IsPilotDayOff = b.Pilot.DaysOff.Any(d => d.DayOff == flightDate),
-                // An expired hold can still be marked pending, so its deadline is checked too.
-                IsAlreadyBooked = dbContext.Bookings.Any(k =>
-                    k.BalloonId == b.Id
-                    && k.FlightDate == flightDate
-                    && (k.Status == BookingStatus.Confirmed
-                        || (k.Status == BookingStatus.Pending && k.ExpiresAt > now))),
-            })
-            .SingleAsync(ct);
+        var balloonDay = await BalloonDay.GetAsync(dbContext, balloonId, flightDate, now, ct);
 
         var checkedFlights = flights
             .Select(f => f with

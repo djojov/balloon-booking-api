@@ -2,7 +2,7 @@
 
 Backend for a hot-air balloon ride booking platform. Customers browse balloons and their flights, check availability for a date and group size, book a flight and pay for it. No UI: everything runs through the API.
 
-> 🚧 Work in progress. Browsing and availability work; booking, payment and the Postman collection come next.
+> 🚧 Work in progress. Browsing, availability and creating a booking work; payment and the Postman collection come next.
 
 ## Features
 
@@ -49,6 +49,7 @@ Demo bookings and days off are relative to the day the database was created. To 
 | `GET /balloons/{balloonId}/flights` | the balloon's flights |
 | `GET /balloons/{balloonId}/flights?date=2027-06-15&passengers=2` | the same list, with availability for that date and group size |
 | `GET /flights/{flightId}` | one flight |
+| `POST /bookings` | a new pending booking, which holds the day for 15 minutes |
 
 `date` (`yyyy-MM-dd`, today or later) and `passengers` go together. An unavailable flight looks like this:
 
@@ -56,9 +57,25 @@ Demo bookings and days off are relative to the day the database was created. To 
 "availability": { "reasons": ["out_of_season", "group_too_large"], "isAvailable": false }
 ```
 
+To book a flight:
+
+```json
+{
+  "flightId": 1,
+  "flightDate": "2027-06-15",
+  "passengers": 2,
+  "firstName": "Ana",
+  "lastName": "Anić",
+  "email": "ana@example.com",
+  "phoneNumber": "+381 64 111 2222"
+}
+```
+
+If the flight can't be booked, the response is `409` (the day is taken or the pilot is off) or `422` (group size or season), with the same `reasons` as above.
+
 ## Tests
 
-You need the .NET 10 SDK:
+You need the .NET 10 SDK, and Docker running (the booking tests start a temporary PostgreSQL):
 
 ```
 dotnet test

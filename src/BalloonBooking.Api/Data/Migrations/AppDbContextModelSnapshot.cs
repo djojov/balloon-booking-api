@@ -339,7 +339,7 @@ namespace BalloonBooking.Api.Data.Migrations
                         {
                             t.HasCheckConstraint("ck_flights_passengers", "min_passengers >= 1 AND min_passengers <= max_passengers");
 
-                            t.HasCheckConstraint("ck_flights_price", "price >= 0");
+                            t.HasCheckConstraint("ck_flights_price", "price > 0");
 
                             t.HasCheckConstraint("ck_flights_season_fields", "(flight_type = 'seasonal'\n    AND season_start_month IS NOT NULL AND season_start_day IS NOT NULL\n    AND season_end_month IS NOT NULL AND season_end_day IS NOT NULL)\nOR (flight_type <> 'seasonal'\n    AND season_start_month IS NULL AND season_start_day IS NULL\n    AND season_end_month IS NULL AND season_end_day IS NULL)");
 
