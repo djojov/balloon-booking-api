@@ -14,4 +14,14 @@ public record BookingResponse(
     decimal TotalPrice,
     BookingStatus Status,
     DateTime? ExpiresAt
-);
+)
+{
+    /// <summary>
+    /// A hold that ran out is still stored as pending until someone else books the day,
+    /// so reads work out the real status from the deadline.
+    /// </summary>
+    public BookingResponse WithCurrentStatus(DateTime now) =>
+        Status == BookingStatus.Pending && ExpiresAt <= now
+            ? this with { Status = BookingStatus.Expired }
+            : this;
+}

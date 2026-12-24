@@ -50,6 +50,7 @@ Demo bookings and days off are relative to the day the database was created. To 
 | `GET /balloons/{balloonId}/flights?date=2027-06-15&passengers=2` | the same list, with availability for that date and group size |
 | `GET /flights/{flightId}` | one flight |
 | `POST /bookings` | a new pending booking, which holds the day for 15 minutes |
+| `GET /bookings/{bookingId}` | one booking, with its status and hold deadline |
 
 `date` (`yyyy-MM-dd`, today or later) and `passengers` go together. An unavailable flight looks like this:
 

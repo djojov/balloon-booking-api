@@ -196,6 +196,11 @@ It uses `AppDbContext` directly and has no interface, since there is only one im
 
 `Bookings:HoldMinutes`, validated on startup like the review settings.
 
+### Reading a booking works out `expired`
+
+A hold that ran out keeps the stored status `pending` until someone else books that day. `GET /bookings/{bookingId}` compares the deadline and shows `expired`, without saving it, so a `GET` never changes data.
+Rejected: returning the stored status (every client would have to compare `expiresAt` itself) and a background job that updates old holds (another moving part, and still a little late).
+
 ### The index decides who gets the day
 
 The availability check runs first and gives complete reasons, but two requests can both pass it. The partial unique index then refuses the second insert, and the service turns that one constraint violation into `already_booked`. Any other database error stays an error.
