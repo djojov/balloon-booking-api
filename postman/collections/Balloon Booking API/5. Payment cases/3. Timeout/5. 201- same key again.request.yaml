@@ -1,0 +1,25 @@
+$kind: http-request
+name: "5. 201: same key again"
+description: The provider recognises the key and returns the original charge. The booking is confirmed and the card was charged once.
+url: "{{baseUrl}}/bookings/{{timeoutBookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{timeoutKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{cardToken}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+
+      pm.test('Paid, booking confirmed', () => {
+          const payment = pm.response.json();
+          pm.expect(payment.status).to.eql('succeeded');
+          pm.expect(payment.bookingStatus).to.eql('confirmed');
+      });
+    language: text/javascript
+order: 5000

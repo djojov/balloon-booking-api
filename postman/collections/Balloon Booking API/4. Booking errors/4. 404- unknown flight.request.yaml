@@ -1,0 +1,29 @@
+$kind: http-request
+name: "4. 404: unknown flight"
+description: A valid request for a flight that doesn't exist.
+url: "{{baseUrl}}/bookings"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "flightId": 999999,
+      "flightDate": "{{groupDate}}",
+      "passengers": 2,
+      "firstName": "Ana",
+      "lastName": "Anić",
+      "email": "ana@example.com",
+      "phoneNumber": "+381 64 111 2222"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Any future date works here.
+      const day = new Date();
+      day.setUTCDate(day.getUTCDate() + 30);
+      pm.collectionVariables.set('groupDate', day.toISOString().slice(0, 10));
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test('404 Not Found', () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 4000

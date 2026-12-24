@@ -1,0 +1,37 @@
+$kind: http-request
+description: Saves the ids of the balloon and flights used in this folder.
+url: "{{baseUrl}}/balloons"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      // Collection variable -> balloon title and a word from the flight's title in the demo data
+      const demoFlights = {
+          sunriseFlightId: ['Sunrise Valley', 'sunrise'],
+          champagneFlightId: ['Champagne Skies', 'Champagne'],
+          lavenderFlightId: ['Lavender Cloud', 'Lavender'],
+      };
+
+      const balloons = pm.response.json();
+
+      pm.test('All demo balloons are listed', () => {
+          for (const [title] of Object.values(demoFlights)) {
+              pm.expect(balloons.map(b => b.title)).to.include(title);
+          }
+          pm.collectionVariables.set('sunriseValleyId', balloons.find(b => b.title === 'Sunrise Valley').id);
+      });
+
+      // The balloon list has no flights, so each balloon's flights are fetched here.
+      for (const [variable, [title, word]] of Object.entries(demoFlights)) {
+          const balloon = balloons.find(b => b.title === title);
+          pm.sendRequest(`${pm.variables.get('baseUrl')}/balloons/${balloon.id}/flights`, (error, response) => {
+              pm.test(`Found the flight for ${variable}`, () => {
+                  pm.expect(error).to.be.null;
+                  pm.collectionVariables.set(variable, response.json().find(f => f.title.includes(word)).id);
+              });
+          });
+      }
+    language: text/javascript
+order: 1000

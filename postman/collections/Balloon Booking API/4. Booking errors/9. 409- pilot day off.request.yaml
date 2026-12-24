@@ -1,0 +1,64 @@
+$kind: http-request
+name: "9. 409: pilot day off"
+description: "The pre-request script looks for the pilot's day off in the next 10 days. If the database is older than that, the day off is in the past: reset it with `docker compose down -v`."
+url: "{{baseUrl}}/bookings"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "flightId": {{sunriseFlightId}},
+      "flightDate": "{{dayOffDate}}",
+      "passengers": 2,
+      "firstName": "Ana",
+      "lastName": "Anić",
+      "email": "ana@example.com",
+      "phoneNumber": "+381 64 111 2222"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Tries one day after another until the pilot has a day off, and saves that date.
+      const LAST_DAY = 10;
+
+      const baseUrl = pm.variables.get('baseUrl');
+      const balloonId = pm.variables.get('sunriseValleyId');
+
+      function tryDay(offset) {
+          if (offset > LAST_DAY) {
+              // Not a real date, so the request can't book a free day by accident.
+              pm.collectionVariables.set('dayOffDate', 'no-day-off-found');
+              return; // the test below explains what to do
+          }
+
+          const day = new Date();
+          day.setUTCDate(day.getUTCDate() + offset);
+          const date = day.toISOString().slice(0, 10); // yyyy-MM-dd
+          pm.collectionVariables.set('dayOffDate', date);
+
+          pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=2`, (error, response) => {
+              if (error || response.code !== 200) {
+                  return; // the request itself will show the problem
+              }
+
+              const isDayOff = response.json().some(f => f.availability.reasons.includes('pilot_day_off'));
+              if (!isDayOff) {
+                  tryDay(offset + 1);
+              }
+          });
+      }
+
+      tryDay(0);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('409 Conflict', () => {
+          const hint = 'If the demo day off is in the past, reset the database with: docker compose down -v';
+          pm.expect(pm.response.code, hint).to.eql(409);
+      });
+
+      pm.test('Gives the reason', () => {
+          pm.expect(pm.response.json().reasons).to.include('pilot_day_off');
+      });
+    language: text/javascript
+order: 9000

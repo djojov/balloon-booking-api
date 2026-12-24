@@ -1,0 +1,34 @@
+$kind: http-request
+description: Two seasonal flights on the next 15 January. The lavender flight (1 June to 31 July) is out of season; the winter flight (1 December to 28 February) is in season, because its season runs over New Year.
+url: "{{baseUrl}}/balloons/{{lavenderCloudId}}/flights?date={{januaryDate}}&passengers=2"
+method: GET
+queryParams:
+  date: "{{januaryDate}}"
+  passengers: "2"
+scripts:
+  - type: beforeRequest
+    code: |-
+      // The next 15 January, today included.
+      const today = new Date().toISOString().slice(0, 10);
+      const year = Number(today.slice(0, 4));
+      const thisYear = `${year}-01-15`;
+      pm.collectionVariables.set('januaryDate', thisYear >= today ? thisYear : `${year + 1}-01-15`);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      const flights = pm.response.json();
+
+      pm.test('The lavender flight is unavailable: out_of_season', () => {
+          const flight = flights.find(f => f.title.includes('Lavender'));
+          pm.expect(flight.availability.isAvailable).to.be.false;
+          pm.expect(flight.availability.reasons).to.include('out_of_season');
+      });
+
+      pm.test('The winter flight is in season', () => {
+          const flight = flights.find(f => f.title.includes('Winter'));
+          pm.expect(flight.availability.reasons).to.not.include('out_of_season');
+      });
+    language: text/javascript
+order: 4000

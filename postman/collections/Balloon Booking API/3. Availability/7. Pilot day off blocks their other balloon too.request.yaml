@@ -1,0 +1,19 @@
+$kind: http-request
+description: Another balloon of the same pilot, on the same day.
+url: "{{baseUrl}}/balloons/{{champagneSkiesId}}/flights?date={{dayOffDate}}&passengers=2"
+method: GET
+queryParams:
+  date: "{{dayOffDate}}"
+  passengers: "2"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('Is unavailable: pilot_day_off', () => {
+          const [flight] = pm.response.json();
+          pm.expect(flight.availability.isAvailable).to.be.false;
+          pm.expect(flight.availability.reasons).to.include('pilot_day_off');
+      });
+    language: text/javascript
+order: 7000

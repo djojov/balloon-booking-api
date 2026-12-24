@@ -1,0 +1,23 @@
+$kind: http-request
+name: "6. 400: no token"
+description: The token is required.
+url: "{{baseUrl}}/bookings/{{refusedBookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{idempotencyKey}}"
+body:
+  type: json
+  content: "{}"
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+
+      pm.test('Names the missing field', () => {
+          pm.expect(pm.response.json().errors).to.have.property('token');
+      });
+    language: text/javascript
+order: 6000

@@ -1,0 +1,26 @@
+$kind: http-request
+name: "3. 402: card declined"
+description: The booking stays pending, so the customer can try again.
+url: "{{baseUrl}}/bookings/{{declinedBookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{declinedKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{cardToken}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('declinedKey', pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('402 Payment Required', () => pm.response.to.have.status(402));
+
+      pm.test('Code is card_declined', () => {
+          pm.expect(pm.response.json().code).to.eql('card_declined');
+      });
+    language: text/javascript
+order: 3000

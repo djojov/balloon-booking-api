@@ -1,0 +1,31 @@
+$kind: http-request
+name: "2. Get a token: timeout card"
+description: The provider charges this card, but answers too late.
+url: "{{baseUrl}}/mock/payments/v1/tokens"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "cardNumber": "4000000000000408",
+      "expiryMonth": 12,
+      "expiryYear": {{expiryYear}},
+      "cvc": "123"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Always in the future.
+      pm.variables.set('expiryYear', new Date().getUTCFullYear() + 2);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('Returns a token', () => {
+          const { token } = pm.response.json();
+          pm.expect(token).to.be.a('string').and.not.empty;
+          pm.collectionVariables.set('cardToken', token);
+      });
+    language: text/javascript
+order: 2000

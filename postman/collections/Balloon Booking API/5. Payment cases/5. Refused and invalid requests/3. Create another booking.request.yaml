@@ -1,0 +1,57 @@
+$kind: http-request
+description: For the next request.
+url: "{{baseUrl}}/bookings"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "flightId": {{lakeFlightId}},
+      "flightDate": "{{paymentDate}}",
+      "passengers": 2,
+      "firstName": "Ana",
+      "lastName": "Anić",
+      "email": "ana@example.com",
+      "phoneNumber": "+381 64 111 2222"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Tries one day after another until every flight is available, and saves that date.
+      const FIRST_DAY = 30;
+      const LAST_DAY = 120;
+
+      const baseUrl = pm.variables.get('baseUrl');
+      const balloonId = pm.variables.get('blueLagoonId');
+
+      function tryDay(offset) {
+          if (offset > LAST_DAY) {
+              return; // the test below explains what to do
+          }
+
+          const day = new Date();
+          day.setUTCDate(day.getUTCDate() + offset);
+          const date = day.toISOString().slice(0, 10); // yyyy-MM-dd
+          pm.collectionVariables.set('paymentDate', date);
+
+          pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=2`, (error, response) => {
+              if (error || response.code !== 200) {
+                  return; // the request itself will show the problem
+              }
+
+              if (!response.json().every(f => f.availability.isAvailable)) {
+                  tryDay(offset + 1);
+              }
+          });
+      }
+
+      tryDay(FIRST_DAY);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('201 Created', () => {
+          pm.expect(pm.response.code, 'If no free date was found, reset the database with: docker compose down -v').to.eql(201);
+          pm.collectionVariables.set('otherBookingId', pm.response.json().id);
+      });
+    language: text/javascript
+order: 3000

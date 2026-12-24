@@ -1,0 +1,28 @@
+$kind: http-request
+name: "3. 202: no answer in time"
+description: "Takes 5 seconds on purpose: our API then stops waiting. The card may be charged or not, so the payment stays pending."
+url: "{{baseUrl}}/bookings/{{timeoutBookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{timeoutKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{cardToken}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('timeoutKey', pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('202 Accepted', () => pm.response.to.have.status(202));
+
+      pm.test('The result is still unknown', () => {
+          const payment = pm.response.json();
+          pm.expect(payment.status).to.eql('pending');
+          pm.expect(payment.bookingStatus).to.eql('pending');
+      });
+    language: text/javascript
+order: 3000

@@ -1,0 +1,3 @@
+$kind: collection
+description: Declined cards, a successful retry, and what happens when a payment is sent again.
+order: 1000

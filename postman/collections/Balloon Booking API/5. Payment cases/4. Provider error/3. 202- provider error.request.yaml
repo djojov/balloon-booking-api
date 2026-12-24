@@ -1,0 +1,28 @@
+$kind: http-request
+name: "3. 202: provider error"
+description: A `500` doesn't prove that nothing was charged, so it's treated as unknown, like a timeout.
+url: "{{baseUrl}}/bookings/{{errorBookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{errorKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{cardToken}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('errorKey', pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('202 Accepted', () => pm.response.to.have.status(202));
+
+      pm.test('The result is still unknown', () => {
+          const payment = pm.response.json();
+          pm.expect(payment.status).to.eql('pending');
+          pm.expect(payment.bookingStatus).to.eql('pending');
+      });
+    language: text/javascript
+order: 3000

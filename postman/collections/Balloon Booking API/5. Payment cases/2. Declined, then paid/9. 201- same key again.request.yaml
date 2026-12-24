@@ -1,0 +1,23 @@
+$kind: http-request
+name: "9. 201: same key again"
+description: Like a double click. The existing payment is returned and the card isn't charged twice.
+url: "{{baseUrl}}/bookings/{{declinedBookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{paidKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{cardToken}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+
+      pm.test('Is the same payment, not a second charge', () => {
+          pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('paidPaymentId')));
+      });
+    language: text/javascript
+order: 9000

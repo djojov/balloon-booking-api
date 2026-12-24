@@ -1,0 +1,6 @@
+$kind: collection
+description: |-
+  Every reason a flight can be unavailable. Unavailable flights are never left out of the list: they are returned with all the reasons that apply.
+
+  Send the requests in order: the first one looks up the balloon ids, and some later ones reuse a date or booking from the request before.
+order: 3000

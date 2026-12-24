@@ -1,0 +1,36 @@
+$kind: http-request
+name: "8. 422: out of season"
+description: The lavender flight runs from 1 June to 31 July, and this is 15 January.
+url: "{{baseUrl}}/bookings"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "flightId": {{lavenderFlightId}},
+      "flightDate": "{{januaryDate}}",
+      "passengers": 2,
+      "firstName": "Ana",
+      "lastName": "Anić",
+      "email": "ana@example.com",
+      "phoneNumber": "+381 64 111 2222"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // The next 15 January, today included.
+      const today = new Date().toISOString().slice(0, 10);
+      const year = Number(today.slice(0, 4));
+      const thisYear = `${year}-01-15`;
+      pm.collectionVariables.set('januaryDate', thisYear >= today ? thisYear : `${year + 1}-01-15`);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));
+
+      pm.test('Gives the reason', () => {
+          // The pilot may happen to be off that day too, so other reasons are allowed.
+          pm.expect(pm.response.json().reasons).to.include('out_of_season');
+      });
+    language: text/javascript
+order: 8000

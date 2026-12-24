@@ -1,0 +1,26 @@
+$kind: http-request
+name: "2. 422: unknown token"
+description: The provider refuses the token. Nothing is charged.
+url: "{{baseUrl}}/bookings/{{refusedBookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{refusedKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "tok_unknown"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('refusedKey', pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));
+
+      pm.test('Code is payment_refused', () => {
+          pm.expect(pm.response.json().code).to.eql('payment_refused');
+      });
+    language: text/javascript
+order: 2000

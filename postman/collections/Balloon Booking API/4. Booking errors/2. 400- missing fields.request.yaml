@@ -1,0 +1,19 @@
+$kind: http-request
+name: "2. 400: missing fields"
+description: An empty booking. Every missing field is reported at once.
+url: "{{baseUrl}}/bookings"
+method: POST
+body:
+  type: json
+  content: "{}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+
+      pm.test('Names every missing field', () => {
+          pm.expect(pm.response.json().errors).to.have.all.keys(
+              'flightId', 'flightDate', 'passengers', 'firstName', 'lastName', 'email', 'phoneNumber');
+      });
+    language: text/javascript
+order: 2000

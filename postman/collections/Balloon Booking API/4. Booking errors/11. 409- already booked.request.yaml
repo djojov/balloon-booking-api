@@ -1,0 +1,27 @@
+$kind: http-request
+name: "11. 409: already booked"
+description: The same day again.
+url: "{{baseUrl}}/bookings"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "flightId": {{sunriseFlightId}},
+      "flightDate": "{{takenDate}}",
+      "passengers": 2,
+      "firstName": "Ana",
+      "lastName": "Anić",
+      "email": "ana@example.com",
+      "phoneNumber": "+381 64 111 2222"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('409 Conflict', () => pm.response.to.have.status(409));
+
+      pm.test('Gives the reason', () => {
+          pm.expect(pm.response.json().reasons).to.have.members(['already_booked']);
+      });
+    language: text/javascript
+order: 11000

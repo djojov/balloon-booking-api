@@ -1,0 +1,23 @@
+$kind: http-request
+name: "4. 422: key of another booking"
+description: The key was already used to pay for the first booking.
+url: "{{baseUrl}}/bookings/{{otherBookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{refusedKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "tok_unknown"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));
+
+      pm.test('Code is idempotency_key_reused', () => {
+          pm.expect(pm.response.json().code).to.eql('idempotency_key_reused');
+      });
+    language: text/javascript
+order: 4000

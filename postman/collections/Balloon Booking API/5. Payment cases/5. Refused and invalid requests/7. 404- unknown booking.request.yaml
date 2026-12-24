@@ -1,0 +1,21 @@
+$kind: http-request
+name: "7. 404: unknown booking"
+description: Paying for a booking that doesn't exist.
+url: "{{baseUrl}}/bookings/999999/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{idempotencyKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "tok_unknown"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test('404 Not Found', () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 7000

@@ -1,0 +1,21 @@
+$kind: http-request
+name: "5. 400: no Idempotency-Key"
+description: The header is required.
+url: "{{baseUrl}}/bookings/{{refusedBookingId}}/payments"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "token": "tok_unknown"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+
+      pm.test('Names the missing header', () => {
+          pm.expect(pm.response.json().errors).to.have.property('idempotencyKey');
+      });
+    language: text/javascript
+order: 5000

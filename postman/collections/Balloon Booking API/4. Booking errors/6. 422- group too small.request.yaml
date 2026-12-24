@@ -1,0 +1,34 @@
+$kind: http-request
+name: "6. 422: group too small"
+description: The champagne sunset flight takes 2 to 6 passengers.
+url: "{{baseUrl}}/bookings"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "flightId": {{champagneFlightId}},
+      "flightDate": "{{groupDate}}",
+      "passengers": 1,
+      "firstName": "Ana",
+      "lastName": "Anić",
+      "email": "ana@example.com",
+      "phoneNumber": "+381 64 111 2222"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Any future date works here.
+      const day = new Date();
+      day.setUTCDate(day.getUTCDate() + 30);
+      pm.collectionVariables.set('groupDate', day.toISOString().slice(0, 10));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));
+
+      pm.test('Gives the reason', () => {
+          pm.expect(pm.response.json().reasons).to.have.members(['group_too_small']);
+      });
+    language: text/javascript
+order: 6000

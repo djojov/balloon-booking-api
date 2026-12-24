@@ -1,0 +1,24 @@
+$kind: http-request
+name: "8. 400: unknown card (payment provider)"
+description: The provider only knows its test cards, so there is no token to pay with.
+url: "{{baseUrl}}/mock/payments/v1/tokens"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "cardNumber": "1234123412341234",
+      "expiryMonth": 12,
+      "expiryYear": 2020,
+      "cvc": "123"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+
+      pm.test('Code is invalid_number', () => {
+          pm.expect(pm.response.json().errorCode).to.eql('invalid_number');
+      });
+    language: text/javascript
+order: 8000

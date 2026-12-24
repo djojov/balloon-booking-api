@@ -1,0 +1,19 @@
+$kind: http-request
+description: The same date with 7 passengers. The lavender flight takes at most 6, so both reasons are returned, not just the first.
+url: "{{baseUrl}}/balloons/{{lavenderCloudId}}/flights?date={{januaryDate}}&passengers=7"
+method: GET
+queryParams:
+  date: "{{januaryDate}}"
+  passengers: "7"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('The lavender flight is out_of_season and group_too_large', () => {
+          const flight = pm.response.json().find(f => f.title.includes('Lavender'));
+          pm.expect(flight.availability.isAvailable).to.be.false;
+          pm.expect(flight.availability.reasons).to.include.members(['out_of_season', 'group_too_large']);
+      });
+    language: text/javascript
+order: 5000

@@ -1,0 +1,22 @@
+$kind: http-request
+description: 'The same request as "A free day". Only the sunrise flight was booked, but both flights are now unavailable: it is one physical balloon, which flies one booking per day.'
+url: "{{baseUrl}}/balloons/{{sunriseValleyId}}/flights?date={{takenDate}}&passengers=2"
+method: GET
+queryParams:
+  date: "{{takenDate}}"
+  passengers: "2"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('Both flights are unavailable: already_booked', () => {
+          const flights = pm.response.json();
+          pm.expect(flights).to.have.lengthOf(2);
+          for (const flight of flights) {
+              pm.expect(flight.availability.isAvailable, flight.title).to.be.false;
+              pm.expect(flight.availability.reasons, flight.title).to.eql(['already_booked']);
+          }
+      });
+    language: text/javascript
+order: 10000

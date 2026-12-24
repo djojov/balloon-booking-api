@@ -1,0 +1,24 @@
+$kind: http-request
+description: Saves the ids used in this folder. Send it before the other requests.
+url: "{{baseUrl}}/balloons"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('Blue Lagoon is listed', () => {
+          const balloon = pm.response.json().find(b => b.title === 'Blue Lagoon');
+          pm.expect(balloon).to.be.an('object');
+          pm.collectionVariables.set('blueLagoonId', balloon.id);
+      });
+
+      // The balloon list has no flights, so they are fetched here.
+      pm.sendRequest(`${pm.variables.get('baseUrl')}/balloons/${pm.collectionVariables.get('blueLagoonId')}/flights`, (error, response) => {
+          pm.test('Found the lake shore flight', () => {
+              pm.expect(error).to.be.null;
+              pm.collectionVariables.set('lakeFlightId', response.json()[0].id);
+          });
+      });
+    language: text/javascript
+order: 5000

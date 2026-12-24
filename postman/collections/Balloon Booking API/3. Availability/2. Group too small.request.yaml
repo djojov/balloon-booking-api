@@ -1,0 +1,26 @@
+$kind: http-request
+description: The champagne sunset flight takes 2 to 6 passengers.
+url: "{{baseUrl}}/balloons/{{champagneSkiesId}}/flights?date={{groupDate}}&passengers=1"
+method: GET
+queryParams:
+  date: "{{groupDate}}"
+  passengers: "1"
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Any future date works, only the group size matters here.
+      const day = new Date();
+      day.setUTCDate(day.getUTCDate() + 30);
+      pm.collectionVariables.set('groupDate', day.toISOString().slice(0, 10));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('Is unavailable: group_too_small', () => {
+          const [flight] = pm.response.json();
+          pm.expect(flight.availability.isAvailable).to.be.false;
+          pm.expect(flight.availability.reasons).to.include('group_too_small');
+      });
+    language: text/javascript
+order: 2000

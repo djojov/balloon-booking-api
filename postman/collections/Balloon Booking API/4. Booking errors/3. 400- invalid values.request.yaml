@@ -1,0 +1,27 @@
+$kind: http-request
+name: "3. 400: invalid values"
+description: A date in the past, no passengers, and an invalid email and phone number.
+url: "{{baseUrl}}/bookings"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "flightId": {{sunriseFlightId}},
+      "flightDate": "2020-01-01",
+      "passengers": 0,
+      "firstName": "Ana",
+      "lastName": "Anić",
+      "email": "not-an-email",
+      "phoneNumber": "not-a-phone"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+
+      pm.test('Names every invalid field', () => {
+          pm.expect(pm.response.json().errors).to.have.all.keys('flightDate', 'passengers', 'email', 'phoneNumber');
+      });
+    language: text/javascript
+order: 3000

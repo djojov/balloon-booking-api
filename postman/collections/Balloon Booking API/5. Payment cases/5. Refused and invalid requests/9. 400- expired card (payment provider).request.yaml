@@ -1,0 +1,24 @@
+$kind: http-request
+name: "9. 400: expired card (payment provider)"
+description: A known card that has expired.
+url: "{{baseUrl}}/mock/payments/v1/tokens"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "cardNumber": "4242424242424242",
+      "expiryMonth": 1,
+      "expiryYear": 2020,
+      "cvc": "123"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+
+      pm.test('Code is invalid_expiry', () => {
+          pm.expect(pm.response.json().errorCode).to.eql('invalid_expiry');
+      });
+    language: text/javascript
+order: 9000

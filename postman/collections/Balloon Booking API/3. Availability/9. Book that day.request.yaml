@@ -1,0 +1,26 @@
+$kind: http-request
+description: Books the sunrise flight. It isn't paid, so it holds the day for 15 minutes and then frees it again.
+url: "{{baseUrl}}/bookings"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "flightId": {{takenFlightId}},
+      "flightDate": "{{takenDate}}",
+      "passengers": 2,
+      "firstName": "Ana",
+      "lastName": "Anić",
+      "email": "ana@example.com",
+      "phoneNumber": "+381 64 111 2222"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+
+      pm.test('Is pending', () => {
+          pm.expect(pm.response.json().status).to.eql('pending');
+      });
+    language: text/javascript
+order: 9000

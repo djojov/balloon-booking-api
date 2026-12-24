@@ -1,0 +1,11 @@
+$kind: collection
+description: |-
+  Every way creating or reading a booking can fail.
+
+  - `400`: the input is invalid by itself
+  - `404`: the flight or booking doesn't exist
+  - `422`: the request breaks the flight's own rules (group size, season)
+  - `409`: the day is already booked or the pilot is off
+
+  Send the requests in order: the first one looks up the ids, and the last ones reuse a booked day.
+order: 4000

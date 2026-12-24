@@ -1,0 +1,3 @@
+$kind: collection
+description: The provider keeps failing.
+order: 3000

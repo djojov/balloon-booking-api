@@ -22,7 +22,7 @@ scripts:
 
       function tryDay(offset) {
           if (offset > LAST_DAY) {
-              throw new Error('No free date found. Reset the database with: docker compose down -v');
+              return; // the test below explains what to do
           }
 
           const day = new Date();
@@ -53,7 +53,7 @@ scripts:
       pm.test('The flight is available', () => {
           const flightId = Number(pm.collectionVariables.get('flightId'));
           const flight = pm.response.json().find(f => f.id === flightId);
-          pm.expect(flight.availability.isAvailable).to.be.true;
+          pm.expect(flight.availability.isAvailable, 'No free date found. Reset the database with: docker compose down -v').to.be.true;
           pm.expect(flight.availability.reasons).to.be.empty;
       });
     language: text/javascript

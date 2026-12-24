@@ -1,0 +1,9 @@
+$kind: collection
+description: |-
+  Every way a payment can end, one sub-folder per situation. Each sub-folder creates its own booking, so they can be run separately after the first request, which looks up the flight.
+
+  Not shown, because they don't fit in a quick run:
+
+  - `booking_expired` and `day_lost` need a hold to run out, which takes 15 minutes
+  - `booking_cancelled` needs a cancelled booking, and the API has no way to cancel one
+order: 5000

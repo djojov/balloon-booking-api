@@ -1,0 +1,19 @@
+$kind: http-request
+description: The same flight and date, with one passenger too many.
+url: "{{baseUrl}}/balloons/{{champagneSkiesId}}/flights?date={{groupDate}}&passengers=7"
+method: GET
+queryParams:
+  date: "{{groupDate}}"
+  passengers: "7"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('Is unavailable: group_too_large', () => {
+          const [flight] = pm.response.json();
+          pm.expect(flight.availability.isAvailable).to.be.false;
+          pm.expect(flight.availability.reasons).to.include('group_too_large');
+      });
+    language: text/javascript
+order: 3000

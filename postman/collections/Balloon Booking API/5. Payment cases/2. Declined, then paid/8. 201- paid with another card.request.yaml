@@ -1,0 +1,29 @@
+$kind: http-request
+name: "8. 201: paid with another card"
+description: The same booking, paid after two declines.
+url: "{{baseUrl}}/bookings/{{declinedBookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{paidKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{cardToken}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('paidKey', pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+
+      pm.test('Paid, booking confirmed', () => {
+          const payment = pm.response.json();
+          pm.expect(payment.status).to.eql('succeeded');
+          pm.expect(payment.bookingStatus).to.eql('confirmed');
+          pm.collectionVariables.set('paidPaymentId', payment.id);
+      });
+    language: text/javascript
+order: 8000

@@ -1,0 +1,23 @@
+$kind: http-request
+name: "4. 402: same key again"
+description: A repeated request gets the stored answer. A new attempt needs a new key.
+url: "{{baseUrl}}/bookings/{{declinedBookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{declinedKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{cardToken}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('402 Payment Required', () => pm.response.to.have.status(402));
+
+      pm.test('Code is card_declined', () => {
+          pm.expect(pm.response.json().code).to.eql('card_declined');
+      });
+    language: text/javascript
+order: 4000

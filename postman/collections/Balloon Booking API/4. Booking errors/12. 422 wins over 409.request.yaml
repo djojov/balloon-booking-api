@@ -1,0 +1,26 @@
+$kind: http-request
+description: The day is taken and the group is too large. The request would fail on a free day too, so it's a `422`, with both reasons.
+url: "{{baseUrl}}/bookings"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "flightId": {{sunriseFlightId}},
+      "flightDate": "{{takenDate}}",
+      "passengers": 9,
+      "firstName": "Ana",
+      "lastName": "Anić",
+      "email": "ana@example.com",
+      "phoneNumber": "+381 64 111 2222"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));
+
+      pm.test('Gives the reason', () => {
+          pm.expect(pm.response.json().reasons).to.have.members(['already_booked', 'group_too_large']);
+      });
+    language: text/javascript
+order: 12000

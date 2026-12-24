@@ -1,0 +1,26 @@
+$kind: http-request
+description: Saves the ids of the balloons used in this folder.
+url: "{{baseUrl}}/balloons"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      // Collection variable -> balloon title in the demo data
+      const demoBalloons = {
+          sunriseValleyId: 'Sunrise Valley',
+          champagneSkiesId: 'Champagne Skies',
+          lavenderCloudId: 'Lavender Cloud',
+      };
+
+      pm.test('All demo balloons are listed', () => {
+          const balloons = pm.response.json();
+          for (const [variable, title] of Object.entries(demoBalloons)) {
+              const balloon = balloons.find(b => b.title === title);
+              pm.expect(balloon, title).to.be.an('object');
+              pm.collectionVariables.set(variable, balloon.id);
+          }
+      });
+    language: text/javascript
+order: 1000

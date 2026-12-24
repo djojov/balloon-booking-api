@@ -1,0 +1,17 @@
+$kind: http-request
+name: "11. Invalid input: date without passengers"
+description: The date and the number of passengers go together, so one alone is a `400`.
+url: "{{baseUrl}}/balloons/{{sunriseValleyId}}/flights?date={{takenDate}}"
+method: GET
+queryParams:
+  date: "{{takenDate}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('400 Bad Request', () => pm.response.to.have.status(400));
+
+      pm.test('Names the missing parameter', () => {
+          pm.expect(pm.response.json().errors).to.have.property('passengers');
+      });
+    language: text/javascript
+order: 11000

@@ -1,0 +1,26 @@
+$kind: http-request
+name: "10. 409: already paid"
+description: A new payment for a booking that is already confirmed.
+url: "{{baseUrl}}/bookings/{{declinedBookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{idempotencyKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{cardToken}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('409 Conflict', () => pm.response.to.have.status(409));
+
+      pm.test('Code is already_paid', () => {
+          pm.expect(pm.response.json().code).to.eql('already_paid');
+      });
+    language: text/javascript
+order: 10000
