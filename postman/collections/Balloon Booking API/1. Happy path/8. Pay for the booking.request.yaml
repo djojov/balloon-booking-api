@@ -1,0 +1,28 @@
+$kind: http-request
+description: Charges the card and confirms the booking. The pre-request script creates a new Idempotency-Key for each payment.
+url: "{{baseUrl}}/bookings/{{bookingId}}/payments"
+method: POST
+headers:
+  Idempotency-Key: "{{idempotencyKey}}"
+body:
+  type: json
+  content: |-
+    {
+      "token": "{{cardToken}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+
+      pm.test('Succeeded for the full price, booking confirmed', () => {
+          const payment = pm.response.json();
+          pm.expect(payment.status).to.eql('succeeded');
+          pm.expect(payment.bookingStatus).to.eql('confirmed');
+          pm.expect(payment.amount).to.eql(Number(pm.collectionVariables.get('totalPrice')));
+      });
+    language: text/javascript
+order: 8000

@@ -1,0 +1,17 @@
+$kind: http-request
+description: Reads the booking back.
+url: "{{baseUrl}}/bookings/{{bookingId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('Is confirmed for the chosen flight and date', () => {
+          const booking = pm.response.json();
+          pm.expect(booking.status).to.eql('confirmed');
+          pm.expect(booking.flightId).to.eql(Number(pm.collectionVariables.get('flightId')));
+          pm.expect(booking.flightDate).to.eql(pm.collectionVariables.get('flightDate'));
+      });
+    language: text/javascript
+order: 9000

@@ -1,0 +1,22 @@
+$kind: collection
+description: |-
+  Walks through the Balloon Booking API.
+
+  Start the project with `docker compose up --build`, then run a folder from top to bottom, or send its requests one by one in order. Ids, the flight date and the card token are passed on automatically through collection variables.
+
+  The collection can be run repeatedly: it looks for a free date each time.
+variables:
+  baseUrl: http://localhost:8080
+  passengers: "2"
+  balloonId: ""
+  flightId: ""
+  flightDate: ""
+  totalPrice: ""
+  bookingId: ""
+  cardToken: ""
+  idempotencyKey: ""
+  reviewsAvailableId: ""
+  reviewsNotLinkedId: ""
+  reviewsNotFoundId: ""
+  reviewsServerErrorId: ""
+  reviewsTimeoutId: ""

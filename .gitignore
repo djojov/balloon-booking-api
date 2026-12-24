@@ -492,3 +492,7 @@ $RECYCLE.BIN/
 # JetBrains: Fleet and per-user Rider/ReSharper caches
 .fleet/
 _ReSharper.Caches/
+
+# Postman app: local workspace link and globals (the collection itself is committed)
+.postman/resources.yaml
+postman/globals/workspace.globals.yaml

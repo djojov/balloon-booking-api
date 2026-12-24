@@ -1,0 +1,16 @@
+$kind: http-request
+description: Without a date and group size, the flights are listed without availability. The next requests use the sunrise flight, which is priced per passenger.
+url: "{{baseUrl}}/balloons/{{balloonId}}/flights"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('The sunrise flight is listed', () => {
+          const flight = pm.response.json().find(f => f.title.includes('sunrise'));
+          pm.expect(flight).to.be.an('object');
+          pm.collectionVariables.set('flightId', flight.id);
+      });
+    language: text/javascript
+order: 3000

@@ -1,0 +1,2784 @@
+{
+  "info": {
+    "_postman_id": "6f0b1d52-3c8e-4a57-9d41-2b7e8c5a9f10",
+    "name": "Balloon Booking API",
+    "description": "Walks through the Balloon Booking API.\n\nStart the project with `docker compose up --build`, then run a folder from top to bottom, or send its requests one by one in order. Ids, the flight date and the card token are passed on automatically through collection variables.\n\nThe collection can be run repeatedly: it looks for a free date each time.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080" },
+    { "key": "passengers", "value": "2" },
+    { "key": "balloonId", "value": "" },
+    { "key": "flightId", "value": "" },
+    { "key": "flightDate", "value": "" },
+    { "key": "totalPrice", "value": "" },
+    { "key": "bookingId", "value": "" },
+    { "key": "cardToken", "value": "" },
+    { "key": "idempotencyKey", "value": "" },
+    { "key": "reviewsAvailableId", "value": "" },
+    { "key": "reviewsNotLinkedId", "value": "" },
+    { "key": "reviewsNotFoundId", "value": "" },
+    { "key": "reviewsServerErrorId", "value": "" },
+    { "key": "reviewsTimeoutId", "value": "" },
+    { "key": "sunriseValleyId", "value": "" },
+    { "key": "champagneSkiesId", "value": "" },
+    { "key": "lavenderCloudId", "value": "" },
+    { "key": "groupDate", "value": "" },
+    { "key": "januaryDate", "value": "" },
+    { "key": "dayOffDate", "value": "" },
+    { "key": "takenDate", "value": "" },
+    { "key": "takenFlightId", "value": "" },
+    { "key": "sunriseFlightId", "value": "" },
+    { "key": "champagneFlightId", "value": "" },
+    { "key": "lavenderFlightId", "value": "" },
+    { "key": "blueLagoonId", "value": "" },
+    { "key": "lakeFlightId", "value": "" },
+    { "key": "paymentDate", "value": "" },
+    { "key": "declinedBookingId", "value": "" },
+    { "key": "declinedKey", "value": "" },
+    { "key": "paidKey", "value": "" },
+    { "key": "paidPaymentId", "value": "" },
+    { "key": "timeoutBookingId", "value": "" },
+    { "key": "timeoutKey", "value": "" },
+    { "key": "errorBookingId", "value": "" },
+    { "key": "errorKey", "value": "" },
+    { "key": "refusedBookingId", "value": "" },
+    { "key": "refusedKey", "value": "" },
+    { "key": "otherBookingId", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "1. Happy path",
+      "description": "The whole customer journey: find a balloon, pick a flight, check a date, book and pay.",
+      "item": [
+        {
+          "name": "1. List balloons",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons",
+            "description": "All balloons on the platform. The next requests use \"Sunrise Valley\"."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Sunrise Valley is listed', () => {",
+                  "    const balloon = pm.response.json().find(b => b.title === 'Sunrise Valley');",
+                  "    pm.expect(balloon).to.be.an('object');",
+                  "    pm.collectionVariables.set('balloonId', balloon.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Balloon details with reviews",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons/{{balloonId}}",
+            "description": "Description, pilot, photos and the reviews fetched from the mocked review provider."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Has photos and reviews', () => {",
+                  "    const balloon = pm.response.json();",
+                  "    pm.expect(balloon.photoUrls).to.not.be.empty;",
+                  "    pm.expect(balloon.reviews.status).to.eql('available');",
+                  "    pm.expect(balloon.reviews.items).to.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. List the balloon's flights",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons/{{balloonId}}/flights",
+            "description": "Without a date and group size, the flights are listed without availability. The next requests use the sunrise flight, which is priced per passenger."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('The sunrise flight is listed', () => {",
+                  "    const flight = pm.response.json().find(f => f.title.includes('sunrise'));",
+                  "    pm.expect(flight).to.be.an('object');",
+                  "    pm.collectionVariables.set('flightId', flight.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Flight details",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/flights/{{flightId}}",
+            "description": "Full details of one flight. The test works out the price the booking should have."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Is priced per passenger', () => {",
+                  "    const flight = pm.response.json();",
+                  "    pm.expect(flight.pricingMode).to.eql('per_passenger');",
+                  "    pm.collectionVariables.set('totalPrice', flight.price * Number(pm.collectionVariables.get('passengers')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Check availability",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balloons/{{balloonId}}/flights?date={{flightDate}}&passengers={{passengers}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["balloons", "{{balloonId}}", "flights"],
+              "query": [
+                { "key": "date", "value": "{{flightDate}}" },
+                { "key": "passengers", "value": "{{passengers}}" }
+              ]
+            },
+            "description": "The same list, with availability for a date and group size.\n\nThe pre-request script finds a free date first, starting 30 days from now, so earlier runs don't get in the way."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Tries one day after another until the flight is available, and saves that date.",
+                  "const FIRST_DAY = 30;",
+                  "const LAST_DAY = 120;",
+                  "",
+                  "const baseUrl = pm.variables.get('baseUrl');",
+                  "const balloonId = pm.variables.get('balloonId');",
+                  "const flightId = Number(pm.variables.get('flightId'));",
+                  "const passengers = pm.variables.get('passengers');",
+                  "",
+                  "function tryDay(offset) {",
+                  "    if (offset > LAST_DAY) {",
+                  "        return; // the test below explains what to do",
+                  "    }",
+                  "",
+                  "    const day = new Date();",
+                  "    day.setUTCDate(day.getUTCDate() + offset);",
+                  "    const date = day.toISOString().slice(0, 10); // yyyy-MM-dd",
+                  "",
+                  "    // Also what the request shows if the search stops here.",
+                  "    pm.collectionVariables.set('flightDate', date);",
+                  "",
+                  "    pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=${passengers}`, (error, response) => {",
+                  "        if (error || response.code !== 200) {",
+                  "            return; // the request itself will show the problem",
+                  "        }",
+                  "",
+                  "        const flight = response.json().find(f => f.id === flightId);",
+                  "        if (flight && !flight.availability.isAvailable) {",
+                  "            tryDay(offset + 1);",
+                  "        }",
+                  "    });",
+                  "}",
+                  "",
+                  "tryDay(FIRST_DAY);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('The flight is available', () => {",
+                  "    const flightId = Number(pm.collectionVariables.get('flightId'));",
+                  "    const flight = pm.response.json().find(f => f.id === flightId);",
+                  "    pm.expect(flight.availability.isAvailable, 'No free date found. Reset the database with: docker compose down -v').to.be.true;",
+                  "    pm.expect(flight.availability.reasons).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Create the booking",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flightId\": {{flightId}},\n  \"flightDate\": \"{{flightDate}}\",\n  \"passengers\": {{passengers}},\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Creates a pending booking, which holds the day for 15 minutes."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "",
+                  "pm.test('Is pending, with a hold deadline and the right price', () => {",
+                  "    const booking = pm.response.json();",
+                  "    pm.expect(booking.status).to.eql('pending');",
+                  "    pm.expect(new Date(booking.expiresAt)).to.be.above(new Date());",
+                  "    pm.expect(booking.totalPrice).to.eql(Number(pm.collectionVariables.get('totalPrice')));",
+                  "    pm.collectionVariables.set('bookingId', booking.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Get a card token (payment provider)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/mock/payments/v1/tokens",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"cardNumber\": \"4242424242424242\",\n  \"expiryMonth\": 12,\n  \"expiryYear\": {{expiryYear}},\n  \"cvc\": \"123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "The customer sends the card to the mocked payment provider, not to our API, and gets a token. This card always succeeds."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Always in the future.",
+                  "pm.variables.set('expiryYear', new Date().getUTCFullYear() + 2);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Returns a token', () => {",
+                  "    const { token } = pm.response.json();",
+                  "    pm.expect(token).to.be.a('string').and.not.empty;",
+                  "    pm.collectionVariables.set('cardToken', token);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. Pay for the booking",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+            ],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}/payments",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Charges the card and confirms the booking. The pre-request script creates a new Idempotency-Key for each payment."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "",
+                  "pm.test('Succeeded for the full price, booking confirmed', () => {",
+                  "    const payment = pm.response.json();",
+                  "    pm.expect(payment.status).to.eql('succeeded');",
+                  "    pm.expect(payment.bookingStatus).to.eql('confirmed');",
+                  "    pm.expect(payment.amount).to.eql(Number(pm.collectionVariables.get('totalPrice')));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. The booking is confirmed",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/bookings/{{bookingId}}",
+            "description": "Reads the booking back."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Is confirmed for the chosen flight and date', () => {",
+                  "    const booking = pm.response.json();",
+                  "    pm.expect(booking.status).to.eql('confirmed');",
+                  "    pm.expect(booking.flightId).to.eql(Number(pm.collectionVariables.get('flightId')));",
+                  "    pm.expect(booking.flightDate).to.eql(pm.collectionVariables.get('flightDate'));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2. Reviews",
+      "description": "Reviews come from a mocked external provider. Every status the balloon details can show, including each way the provider can fail. A failing provider never fails the balloon details: the response is still `200`.\n\nSend the first request before the others: it looks up the balloon ids.",
+      "item": [
+        {
+          "name": "1. Find the demo balloons",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons",
+            "description": "Saves the ids of the balloons used in this folder, one per case."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "// Collection variable -> balloon title in the demo data",
+                  "const demoBalloons = {",
+                  "    reviewsAvailableId: 'Sunrise Valley',",
+                  "    reviewsNotLinkedId: 'Champagne Skies',",
+                  "    reviewsNotFoundId: 'Golden Horizon',",
+                  "    reviewsServerErrorId: 'Blue Lagoon',",
+                  "    reviewsTimeoutId: 'Morning Mist',",
+                  "};",
+                  "",
+                  "pm.test('All demo balloons are listed', () => {",
+                  "    const balloons = pm.response.json();",
+                  "    for (const [variable, title] of Object.entries(demoBalloons)) {",
+                  "        const balloon = balloons.find(b => b.title === title);",
+                  "        pm.expect(balloon, title).to.be.an('object');",
+                  "        pm.collectionVariables.set(variable, balloon.id);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Available",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons/{{reviewsAvailableId}}",
+            "description": "The balloon is linked to a review profile and the provider answers: rating, total count and the latest reviews."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Reviews are available', () => {",
+                  "    const { reviews } = pm.response.json();",
+                  "    pm.expect(reviews.status).to.eql('available');",
+                  "    pm.expect(reviews.profileUrl).to.be.a('string');",
+                  "    pm.expect(reviews.averageRating).to.be.within(1, 5);",
+                  "    pm.expect(reviews.items).to.not.be.empty;",
+                  "    pm.expect(reviews.totalCount).to.be.at.least(reviews.items.length);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Not linked",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons/{{reviewsNotLinkedId}}",
+            "description": "The balloon has no review profile, so the provider isn't called."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('No review profile', () => {",
+                  "    const { reviews } = pm.response.json();",
+                  "    pm.expect(reviews.status).to.eql('not_linked');",
+                  "    pm.expect(reviews.profileUrl).to.be.null;",
+                  "    pm.expect(reviews.items).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Unavailable: profile not found",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons/{{reviewsNotFoundId}}",
+            "description": "The provider answers `404` for this profile. The profile link is still returned."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK, although the provider failed', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Reviews are unavailable, with the profile link', () => {",
+                  "    const { reviews } = pm.response.json();",
+                  "    pm.expect(reviews.status).to.eql('unavailable');",
+                  "    pm.expect(reviews.profileUrl).to.be.a('string');",
+                  "    pm.expect(reviews.items).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Unavailable: provider error",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons/{{reviewsServerErrorId}}",
+            "description": "The provider answers `500`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK, although the provider failed', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Reviews are unavailable, with the profile link', () => {",
+                  "    const { reviews } = pm.response.json();",
+                  "    pm.expect(reviews.status).to.eql('unavailable');",
+                  "    pm.expect(reviews.profileUrl).to.be.a('string');",
+                  "    pm.expect(reviews.items).to.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Unavailable: provider too slow",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons/{{reviewsTimeoutId}}",
+            "description": "The provider takes 10 seconds, but our API gives up after 3. This request is slow on purpose."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK, although the provider failed', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Reviews are unavailable, with the profile link', () => {",
+                  "    const { reviews } = pm.response.json();",
+                  "    pm.expect(reviews.status).to.eql('unavailable');",
+                  "    pm.expect(reviews.profileUrl).to.be.a('string');",
+                  "    pm.expect(reviews.items).to.be.empty;",
+                  "});",
+                  "",
+                  "pm.test('The API did not wait for the provider', () => {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(8000);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3. Availability",
+      "description": "Every reason a flight can be unavailable. Unavailable flights are never left out of the list: they are returned with all the reasons that apply.\n\nSend the requests in order: the first one looks up the balloon ids, and some later ones reuse a date or booking from the request before.",
+      "item": [
+        {
+          "name": "1. Find the demo balloons",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons",
+            "description": "Saves the ids of the balloons used in this folder."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "// Collection variable -> balloon title in the demo data",
+                  "const demoBalloons = {",
+                  "    sunriseValleyId: 'Sunrise Valley',",
+                  "    champagneSkiesId: 'Champagne Skies',",
+                  "    lavenderCloudId: 'Lavender Cloud',",
+                  "};",
+                  "",
+                  "pm.test('All demo balloons are listed', () => {",
+                  "    const balloons = pm.response.json();",
+                  "    for (const [variable, title] of Object.entries(demoBalloons)) {",
+                  "        const balloon = balloons.find(b => b.title === title);",
+                  "        pm.expect(balloon, title).to.be.an('object');",
+                  "        pm.collectionVariables.set(variable, balloon.id);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Group too small",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balloons/{{champagneSkiesId}}/flights?date={{groupDate}}&passengers=1",
+              "host": ["{{baseUrl}}"],
+              "path": ["balloons", "{{champagneSkiesId}}", "flights"],
+              "query": [
+                { "key": "date", "value": "{{groupDate}}" },
+                { "key": "passengers", "value": "1" }
+              ]
+            },
+            "description": "The champagne sunset flight takes 2 to 6 passengers."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Any future date works, only the group size matters here.",
+                  "const day = new Date();",
+                  "day.setUTCDate(day.getUTCDate() + 30);",
+                  "pm.collectionVariables.set('groupDate', day.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Is unavailable: group_too_small', () => {",
+                  "    const [flight] = pm.response.json();",
+                  "    pm.expect(flight.availability.isAvailable).to.be.false;",
+                  "    pm.expect(flight.availability.reasons).to.include('group_too_small');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. Group too large",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balloons/{{champagneSkiesId}}/flights?date={{groupDate}}&passengers=7",
+              "host": ["{{baseUrl}}"],
+              "path": ["balloons", "{{champagneSkiesId}}", "flights"],
+              "query": [
+                { "key": "date", "value": "{{groupDate}}" },
+                { "key": "passengers", "value": "7" }
+              ]
+            },
+            "description": "The same flight and date, with one passenger too many."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Is unavailable: group_too_large', () => {",
+                  "    const [flight] = pm.response.json();",
+                  "    pm.expect(flight.availability.isAvailable).to.be.false;",
+                  "    pm.expect(flight.availability.reasons).to.include('group_too_large');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. Out of season",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balloons/{{lavenderCloudId}}/flights?date={{januaryDate}}&passengers=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["balloons", "{{lavenderCloudId}}", "flights"],
+              "query": [
+                { "key": "date", "value": "{{januaryDate}}" },
+                { "key": "passengers", "value": "2" }
+              ]
+            },
+            "description": "Two seasonal flights on the next 15 January. The lavender flight (1 June to 31 July) is out of season; the winter flight (1 December to 28 February) is in season, because its season runs over New Year."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The next 15 January, today included.",
+                  "const today = new Date().toISOString().slice(0, 10);",
+                  "const year = Number(today.slice(0, 4));",
+                  "const thisYear = `${year}-01-15`;",
+                  "pm.collectionVariables.set('januaryDate', thisYear >= today ? thisYear : `${year + 1}-01-15`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "const flights = pm.response.json();",
+                  "",
+                  "pm.test('The lavender flight is unavailable: out_of_season', () => {",
+                  "    const flight = flights.find(f => f.title.includes('Lavender'));",
+                  "    pm.expect(flight.availability.isAvailable).to.be.false;",
+                  "    pm.expect(flight.availability.reasons).to.include('out_of_season');",
+                  "});",
+                  "",
+                  "pm.test('The winter flight is in season', () => {",
+                  "    const flight = flights.find(f => f.title.includes('Winter'));",
+                  "    pm.expect(flight.availability.reasons).to.not.include('out_of_season');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. Several reasons at once",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balloons/{{lavenderCloudId}}/flights?date={{januaryDate}}&passengers=7",
+              "host": ["{{baseUrl}}"],
+              "path": ["balloons", "{{lavenderCloudId}}", "flights"],
+              "query": [
+                { "key": "date", "value": "{{januaryDate}}" },
+                { "key": "passengers", "value": "7" }
+              ]
+            },
+            "description": "The same date with 7 passengers. The lavender flight takes at most 6, so both reasons are returned, not just the first."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('The lavender flight is out_of_season and group_too_large', () => {",
+                  "    const flight = pm.response.json().find(f => f.title.includes('Lavender'));",
+                  "    pm.expect(flight.availability.isAvailable).to.be.false;",
+                  "    pm.expect(flight.availability.reasons).to.include.members(['out_of_season', 'group_too_large']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. Pilot day off",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balloons/{{sunriseValleyId}}/flights?date={{dayOffDate}}&passengers=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["balloons", "{{sunriseValleyId}}", "flights"],
+              "query": [
+                { "key": "date", "value": "{{dayOffDate}}" },
+                { "key": "passengers", "value": "2" }
+              ]
+            },
+            "description": "The demo data gives this pilot a day off 10 days after the database was created. The pre-request script looks for it in the next 10 days.\n\nIf the database is older than that, the day off is in the past and this request fails. Reset it with `docker compose down -v`."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Tries one day after another until the pilot has a day off, and saves that date.",
+                  "const LAST_DAY = 10;",
+                  "",
+                  "const baseUrl = pm.variables.get('baseUrl');",
+                  "const balloonId = pm.variables.get('sunriseValleyId');",
+                  "",
+                  "function tryDay(offset) {",
+                  "    if (offset > LAST_DAY) {",
+                  "        return; // the test below explains what to do",
+                  "    }",
+                  "",
+                  "    const day = new Date();",
+                  "    day.setUTCDate(day.getUTCDate() + offset);",
+                  "    const date = day.toISOString().slice(0, 10); // yyyy-MM-dd",
+                  "    pm.collectionVariables.set('dayOffDate', date);",
+                  "",
+                  "    pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=2`, (error, response) => {",
+                  "        if (error || response.code !== 200) {",
+                  "            return; // the request itself will show the problem",
+                  "        }",
+                  "",
+                  "        const isDayOff = response.json().some(f => f.availability.reasons.includes('pilot_day_off'));",
+                  "        if (!isDayOff) {",
+                  "            tryDay(offset + 1);",
+                  "        }",
+                  "    });",
+                  "}",
+                  "",
+                  "tryDay(0);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Every flight is unavailable: pilot_day_off', () => {",
+                  "    const hint = 'If the demo day off is in the past, reset the database with: docker compose down -v';",
+                  "    for (const flight of pm.response.json()) {",
+                  "        pm.expect(flight.availability.isAvailable, hint).to.be.false;",
+                  "        pm.expect(flight.availability.reasons, hint).to.include('pilot_day_off');",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. Pilot day off blocks their other balloon too",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balloons/{{champagneSkiesId}}/flights?date={{dayOffDate}}&passengers=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["balloons", "{{champagneSkiesId}}", "flights"],
+              "query": [
+                { "key": "date", "value": "{{dayOffDate}}" },
+                { "key": "passengers", "value": "2" }
+              ]
+            },
+            "description": "Another balloon of the same pilot, on the same day."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Is unavailable: pilot_day_off', () => {",
+                  "    const [flight] = pm.response.json();",
+                  "    pm.expect(flight.availability.isAvailable).to.be.false;",
+                  "    pm.expect(flight.availability.reasons).to.include('pilot_day_off');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. A free day",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balloons/{{sunriseValleyId}}/flights?date={{takenDate}}&passengers=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["balloons", "{{sunriseValleyId}}", "flights"],
+              "query": [
+                { "key": "date", "value": "{{takenDate}}" },
+                { "key": "passengers", "value": "2" }
+              ]
+            },
+            "description": "Before the booking: both flights of this balloon are available for 2 passengers. The pre-request script finds a free date first, starting 30 days from now."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Tries one day after another until every flight is available, and saves that date.",
+                  "const FIRST_DAY = 30;",
+                  "const LAST_DAY = 120;",
+                  "",
+                  "const baseUrl = pm.variables.get('baseUrl');",
+                  "const balloonId = pm.variables.get('sunriseValleyId');",
+                  "",
+                  "function tryDay(offset) {",
+                  "    if (offset > LAST_DAY) {",
+                  "        return; // the test below explains what to do",
+                  "    }",
+                  "",
+                  "    const day = new Date();",
+                  "    day.setUTCDate(day.getUTCDate() + offset);",
+                  "    const date = day.toISOString().slice(0, 10); // yyyy-MM-dd",
+                  "    pm.collectionVariables.set('takenDate', date);",
+                  "",
+                  "    pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=2`, (error, response) => {",
+                  "        if (error || response.code !== 200) {",
+                  "            return; // the request itself will show the problem",
+                  "        }",
+                  "",
+                  "        if (!response.json().every(f => f.availability.isAvailable)) {",
+                  "            tryDay(offset + 1);",
+                  "        }",
+                  "    });",
+                  "}",
+                  "",
+                  "tryDay(FIRST_DAY);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Both flights are available', () => {",
+                  "    const flights = pm.response.json();",
+                  "    pm.expect(flights).to.have.lengthOf(2);",
+                  "    pm.expect(flights.every(f => f.availability.isAvailable), 'No free date found. Reset the database with: docker compose down -v').to.be.true;",
+                  "    pm.collectionVariables.set('takenFlightId', flights.find(f => f.title.includes('sunrise')).id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. Book that day",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flightId\": {{takenFlightId}},\n  \"flightDate\": \"{{takenDate}}\",\n  \"passengers\": 2,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Books the sunrise flight. It isn't paid, so it holds the day for 15 minutes and then frees it again."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                  "",
+                  "pm.test('Is pending', () => {",
+                  "    pm.expect(pm.response.json().status).to.eql('pending');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Already booked",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balloons/{{sunriseValleyId}}/flights?date={{takenDate}}&passengers=2",
+              "host": ["{{baseUrl}}"],
+              "path": ["balloons", "{{sunriseValleyId}}", "flights"],
+              "query": [
+                { "key": "date", "value": "{{takenDate}}" },
+                { "key": "passengers", "value": "2" }
+              ]
+            },
+            "description": "The same request as \"A free day\". Only the sunrise flight was booked, but both flights are now unavailable: it is one physical balloon, which flies one booking per day."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Both flights are unavailable: already_booked', () => {",
+                  "    const flights = pm.response.json();",
+                  "    pm.expect(flights).to.have.lengthOf(2);",
+                  "    for (const flight of flights) {",
+                  "        pm.expect(flight.availability.isAvailable, flight.title).to.be.false;",
+                  "        pm.expect(flight.availability.reasons, flight.title).to.eql(['already_booked']);",
+                  "    }",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. Invalid input: date without passengers",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/balloons/{{sunriseValleyId}}/flights?date={{takenDate}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["balloons", "{{sunriseValleyId}}", "flights"],
+              "query": [
+                { "key": "date", "value": "{{takenDate}}" }
+              ]
+            },
+            "description": "The date and the number of passengers go together, so one alone is a `400`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Names the missing parameter', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.property('passengers');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4. Booking errors",
+      "description": "Every way creating or reading a booking can fail.\n\n- `400`: the input is invalid by itself\n- `404`: the flight or booking doesn't exist\n- `422`: the request breaks the flight's own rules (group size, season)\n- `409`: the day is already booked or the pilot is off\n\nSend the requests in order: the first one looks up the ids, and the last ones reuse a booked day.",
+      "item": [
+        {
+          "name": "1. Find the demo flights",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons",
+            "description": "Saves the ids of the balloon and flights used in this folder."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "// Collection variable -> balloon title and a word from the flight's title in the demo data",
+                  "const demoFlights = {",
+                  "    sunriseFlightId: ['Sunrise Valley', 'sunrise'],",
+                  "    champagneFlightId: ['Champagne Skies', 'Champagne'],",
+                  "    lavenderFlightId: ['Lavender Cloud', 'Lavender'],",
+                  "};",
+                  "",
+                  "const balloons = pm.response.json();",
+                  "",
+                  "pm.test('All demo balloons are listed', () => {",
+                  "    for (const [title] of Object.values(demoFlights)) {",
+                  "        pm.expect(balloons.map(b => b.title)).to.include(title);",
+                  "    }",
+                  "    pm.collectionVariables.set('sunriseValleyId', balloons.find(b => b.title === 'Sunrise Valley').id);",
+                  "});",
+                  "",
+                  "// The balloon list has no flights, so each balloon's flights are fetched here.",
+                  "for (const [variable, [title, word]] of Object.entries(demoFlights)) {",
+                  "    const balloon = balloons.find(b => b.title === title);",
+                  "    pm.sendRequest(`${pm.variables.get('baseUrl')}/balloons/${balloon.id}/flights`, (error, response) => {",
+                  "        pm.test(`Found the flight for ${variable}`, () => {",
+                  "            pm.expect(error).to.be.null;",
+                  "            pm.collectionVariables.set(variable, response.json().find(f => f.title.includes(word)).id);",
+                  "        });",
+                  "    });",
+                  "}"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. 400: missing fields",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "An empty booking. Every missing field is reported at once."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Names every missing field', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.all.keys(",
+                  "        'flightId', 'flightDate', 'passengers', 'firstName', 'lastName', 'email', 'phoneNumber');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "3. 400: invalid values",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flightId\": {{sunriseFlightId}},\n  \"flightDate\": \"2020-01-01\",\n  \"passengers\": 0,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"not-an-email\",\n  \"phoneNumber\": \"not-a-phone\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "A date in the past, no passengers, and an invalid email and phone number."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                  "",
+                  "pm.test('Names every invalid field', () => {",
+                  "    pm.expect(pm.response.json().errors).to.have.all.keys('flightDate', 'passengers', 'email', 'phoneNumber');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "4. 404: unknown flight",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flightId\": 999999,\n  \"flightDate\": \"{{groupDate}}\",\n  \"passengers\": 2,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "A valid request for a flight that doesn't exist."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Any future date works here.",
+                  "const day = new Date();",
+                  "day.setUTCDate(day.getUTCDate() + 30);",
+                  "pm.collectionVariables.set('groupDate', day.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "5. 404: unknown booking",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/bookings/999999",
+            "description": "Reading a booking that doesn't exist."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "6. 422: group too small",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flightId\": {{champagneFlightId}},\n  \"flightDate\": \"{{groupDate}}\",\n  \"passengers\": 1,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "The champagne sunset flight takes 2 to 6 passengers."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Any future date works here.",
+                  "const day = new Date();",
+                  "day.setUTCDate(day.getUTCDate() + 30);",
+                  "pm.collectionVariables.set('groupDate', day.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));",
+                  "",
+                  "pm.test('Gives the reason', () => {",
+                  "    pm.expect(pm.response.json().reasons).to.have.members(['group_too_small']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "7. 422: group too large",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flightId\": {{champagneFlightId}},\n  \"flightDate\": \"{{groupDate}}\",\n  \"passengers\": 7,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "The same flight, with one passenger too many."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Any future date works here.",
+                  "const day = new Date();",
+                  "day.setUTCDate(day.getUTCDate() + 30);",
+                  "pm.collectionVariables.set('groupDate', day.toISOString().slice(0, 10));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));",
+                  "",
+                  "pm.test('Gives the reason', () => {",
+                  "    pm.expect(pm.response.json().reasons).to.have.members(['group_too_large']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "8. 422: out of season",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flightId\": {{lavenderFlightId}},\n  \"flightDate\": \"{{januaryDate}}\",\n  \"passengers\": 2,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "The lavender flight runs from 1 June to 31 July, and this is 15 January."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The next 15 January, today included.",
+                  "const today = new Date().toISOString().slice(0, 10);",
+                  "const year = Number(today.slice(0, 4));",
+                  "const thisYear = `${year}-01-15`;",
+                  "pm.collectionVariables.set('januaryDate', thisYear >= today ? thisYear : `${year + 1}-01-15`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));",
+                  "",
+                  "pm.test('Gives the reason', () => {",
+                  "    // The pilot may happen to be off that day too, so other reasons are allowed.",
+                  "    pm.expect(pm.response.json().reasons).to.include('out_of_season');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "9. 409: pilot day off",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flightId\": {{sunriseFlightId}},\n  \"flightDate\": \"{{dayOffDate}}\",\n  \"passengers\": 2,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "The pre-request script looks for the pilot's day off in the next 10 days. If the database is older than that, the day off is in the past: reset it with `docker compose down -v`."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Tries one day after another until the pilot has a day off, and saves that date.",
+                  "const LAST_DAY = 10;",
+                  "",
+                  "const baseUrl = pm.variables.get('baseUrl');",
+                  "const balloonId = pm.variables.get('sunriseValleyId');",
+                  "",
+                  "function tryDay(offset) {",
+                  "    if (offset > LAST_DAY) {",
+                  "        // Not a real date, so the request can't book a free day by accident.",
+                  "        pm.collectionVariables.set('dayOffDate', 'no-day-off-found');",
+                  "        return; // the test below explains what to do",
+                  "    }",
+                  "",
+                  "    const day = new Date();",
+                  "    day.setUTCDate(day.getUTCDate() + offset);",
+                  "    const date = day.toISOString().slice(0, 10); // yyyy-MM-dd",
+                  "    pm.collectionVariables.set('dayOffDate', date);",
+                  "",
+                  "    pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=2`, (error, response) => {",
+                  "        if (error || response.code !== 200) {",
+                  "            return; // the request itself will show the problem",
+                  "        }",
+                  "",
+                  "        const isDayOff = response.json().some(f => f.availability.reasons.includes('pilot_day_off'));",
+                  "        if (!isDayOff) {",
+                  "            tryDay(offset + 1);",
+                  "        }",
+                  "    });",
+                  "}",
+                  "",
+                  "tryDay(0);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => {",
+                  "    const hint = 'If the demo day off is in the past, reset the database with: docker compose down -v';",
+                  "    pm.expect(pm.response.code, hint).to.eql(409);",
+                  "});",
+                  "",
+                  "pm.test('Gives the reason', () => {",
+                  "    pm.expect(pm.response.json().reasons).to.include('pilot_day_off');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10. Book a free day",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flightId\": {{sunriseFlightId}},\n  \"flightDate\": \"{{takenDate}}\",\n  \"passengers\": 2,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "Not an error: this booking takes the day for the next two requests. It isn't paid, so it frees the day again after 15 minutes."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Tries one day after another until every flight is available, and saves that date.",
+                  "const FIRST_DAY = 30;",
+                  "const LAST_DAY = 120;",
+                  "",
+                  "const baseUrl = pm.variables.get('baseUrl');",
+                  "const balloonId = pm.variables.get('sunriseValleyId');",
+                  "",
+                  "function tryDay(offset) {",
+                  "    if (offset > LAST_DAY) {",
+                  "        return; // the test below explains what to do",
+                  "    }",
+                  "",
+                  "    const day = new Date();",
+                  "    day.setUTCDate(day.getUTCDate() + offset);",
+                  "    const date = day.toISOString().slice(0, 10); // yyyy-MM-dd",
+                  "    pm.collectionVariables.set('takenDate', date);",
+                  "",
+                  "    pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=2`, (error, response) => {",
+                  "        if (error || response.code !== 200) {",
+                  "            return; // the request itself will show the problem",
+                  "        }",
+                  "",
+                  "        if (!response.json().every(f => f.availability.isAvailable)) {",
+                  "            tryDay(offset + 1);",
+                  "        }",
+                  "    });",
+                  "}",
+                  "",
+                  "tryDay(FIRST_DAY);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 Created', () => {",
+                  "    pm.expect(pm.response.code, 'If no free date was found, reset the database with: docker compose down -v').to.eql(201);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11. 409: already booked",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flightId\": {{sunriseFlightId}},\n  \"flightDate\": \"{{takenDate}}\",\n  \"passengers\": 2,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "The same day again."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                  "",
+                  "pm.test('Gives the reason', () => {",
+                  "    pm.expect(pm.response.json().reasons).to.have.members(['already_booked']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "12. 422 wins over 409",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/bookings",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"flightId\": {{sunriseFlightId}},\n  \"flightDate\": \"{{takenDate}}\",\n  \"passengers\": 9,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "description": "The day is taken and the group is too large. The request would fail on a free day too, so it's a `422`, with both reasons."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));",
+                  "",
+                  "pm.test('Gives the reason', () => {",
+                  "    pm.expect(pm.response.json().reasons).to.have.members(['already_booked', 'group_too_large']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "5. Payment cases",
+      "description": "Every way a payment can end, one sub-folder per situation. Each sub-folder creates its own booking, so they can be run separately after the first request, which looks up the flight.\n\nNot shown, because they don't fit in a quick run:\n\n- `booking_expired` and `day_lost` need a hold to run out, which takes 15 minutes\n- `booking_cancelled` needs a cancelled booking, and the API has no way to cancel one",
+      "item": [
+        {
+          "name": "1. Find the demo flight",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/balloons",
+            "description": "Saves the ids used in this folder. Send it before the other requests."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                  "",
+                  "pm.test('Blue Lagoon is listed', () => {",
+                  "    const balloon = pm.response.json().find(b => b.title === 'Blue Lagoon');",
+                  "    pm.expect(balloon).to.be.an('object');",
+                  "    pm.collectionVariables.set('blueLagoonId', balloon.id);",
+                  "});",
+                  "",
+                  "// The balloon list has no flights, so they are fetched here.",
+                  "pm.sendRequest(`${pm.variables.get('baseUrl')}/balloons/${pm.collectionVariables.get('blueLagoonId')}/flights`, (error, response) => {",
+                  "    pm.test('Found the lake shore flight', () => {",
+                  "        pm.expect(error).to.be.null;",
+                  "        pm.collectionVariables.set('lakeFlightId', response.json()[0].id);",
+                  "    });",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "2. Declined, then paid",
+          "description": "Declined cards, a successful retry, and what happens when a payment is sent again.",
+          "item": [
+            {
+              "name": "1. Create a booking",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/bookings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"flightId\": {{lakeFlightId}},\n  \"flightDate\": \"{{paymentDate}}\",\n  \"passengers\": 2,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The pre-request script finds a free date first."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Tries one day after another until every flight is available, and saves that date.",
+                      "const FIRST_DAY = 30;",
+                      "const LAST_DAY = 120;",
+                      "",
+                      "const baseUrl = pm.variables.get('baseUrl');",
+                      "const balloonId = pm.variables.get('blueLagoonId');",
+                      "",
+                      "function tryDay(offset) {",
+                      "    if (offset > LAST_DAY) {",
+                      "        return; // the test below explains what to do",
+                      "    }",
+                      "",
+                      "    const day = new Date();",
+                      "    day.setUTCDate(day.getUTCDate() + offset);",
+                      "    const date = day.toISOString().slice(0, 10); // yyyy-MM-dd",
+                      "    pm.collectionVariables.set('paymentDate', date);",
+                      "",
+                      "    pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=2`, (error, response) => {",
+                      "        if (error || response.code !== 200) {",
+                      "            return; // the request itself will show the problem",
+                      "        }",
+                      "",
+                      "        if (!response.json().every(f => f.availability.isAvailable)) {",
+                      "            tryDay(offset + 1);",
+                      "        }",
+                      "    });",
+                      "}",
+                      "",
+                      "tryDay(FIRST_DAY);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201 Created', () => {",
+                      "    pm.expect(pm.response.code, 'If no free date was found, reset the database with: docker compose down -v').to.eql(201);",
+                      "    pm.collectionVariables.set('declinedBookingId', pm.response.json().id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "2. Get a token: declined card",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/mock/payments/v1/tokens",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cardNumber\": \"4000000000000002\",\n  \"expiryMonth\": 12,\n  \"expiryYear\": {{expiryYear}},\n  \"cvc\": \"123\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "This card is declined when it's charged."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Always in the future.",
+                      "pm.variables.set('expiryYear', new Date().getUTCFullYear() + 2);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                      "",
+                      "pm.test('Returns a token', () => {",
+                      "    const { token } = pm.response.json();",
+                      "    pm.expect(token).to.be.a('string').and.not.empty;",
+                      "    pm.collectionVariables.set('cardToken', token);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. 402: card declined",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{declinedKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{declinedBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The booking stays pending, so the customer can try again."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('declinedKey', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('402 Payment Required', () => pm.response.to.have.status(402));",
+                      "",
+                      "pm.test('Code is card_declined', () => {",
+                      "    pm.expect(pm.response.json().code).to.eql('card_declined');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "4. 402: same key again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{declinedKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{declinedBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "A repeated request gets the stored answer. A new attempt needs a new key."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('402 Payment Required', () => pm.response.to.have.status(402));",
+                      "",
+                      "pm.test('Code is card_declined', () => {",
+                      "    pm.expect(pm.response.json().code).to.eql('card_declined');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "5. Get a token: insufficient funds",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/mock/payments/v1/tokens",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cardNumber\": \"4000000000009995\",\n  \"expiryMonth\": 12,\n  \"expiryYear\": {{expiryYear}},\n  \"cvc\": \"123\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "Declined too, for another reason."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Always in the future.",
+                      "pm.variables.set('expiryYear', new Date().getUTCFullYear() + 2);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                      "",
+                      "pm.test('Returns a token', () => {",
+                      "    const { token } = pm.response.json();",
+                      "    pm.expect(token).to.be.a('string').and.not.empty;",
+                      "    pm.collectionVariables.set('cardToken', token);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "6. 402: insufficient funds",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{declinedBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The API answers every decline with the same code."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('402 Payment Required', () => pm.response.to.have.status(402));",
+                      "",
+                      "pm.test('Code is card_declined', () => {",
+                      "    pm.expect(pm.response.json().code).to.eql('card_declined');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "7. Get a token: working card",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/mock/payments/v1/tokens",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cardNumber\": \"4242424242424242\",\n  \"expiryMonth\": 12,\n  \"expiryYear\": {{expiryYear}},\n  \"cvc\": \"123\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "This card succeeds."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Always in the future.",
+                      "pm.variables.set('expiryYear', new Date().getUTCFullYear() + 2);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                      "",
+                      "pm.test('Returns a token', () => {",
+                      "    const { token } = pm.response.json();",
+                      "    pm.expect(token).to.be.a('string').and.not.empty;",
+                      "    pm.collectionVariables.set('cardToken', token);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "8. 201: paid with another card",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{paidKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{declinedBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The same booking, paid after two declines."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('paidKey', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                      "",
+                      "pm.test('Paid, booking confirmed', () => {",
+                      "    const payment = pm.response.json();",
+                      "    pm.expect(payment.status).to.eql('succeeded');",
+                      "    pm.expect(payment.bookingStatus).to.eql('confirmed');",
+                      "    pm.collectionVariables.set('paidPaymentId', payment.id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "9. 201: same key again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{paidKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{declinedBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "Like a double click. The existing payment is returned and the card isn't charged twice."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                      "",
+                      "pm.test('Is the same payment, not a second charge', () => {",
+                      "    pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('paidPaymentId')));",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "10. 409: already paid",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{declinedBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "A new payment for a booking that is already confirmed."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                      "",
+                      "pm.test('Code is already_paid', () => {",
+                      "    pm.expect(pm.response.json().code).to.eql('already_paid');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "3. Timeout",
+          "description": "The hard case: the card is charged, but our API never hears about it. Repeating the request with the same key finds out.",
+          "item": [
+            {
+              "name": "1. Create a booking",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/bookings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"flightId\": {{lakeFlightId}},\n  \"flightDate\": \"{{paymentDate}}\",\n  \"passengers\": 2,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The pre-request script finds a free date first."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Tries one day after another until every flight is available, and saves that date.",
+                      "const FIRST_DAY = 30;",
+                      "const LAST_DAY = 120;",
+                      "",
+                      "const baseUrl = pm.variables.get('baseUrl');",
+                      "const balloonId = pm.variables.get('blueLagoonId');",
+                      "",
+                      "function tryDay(offset) {",
+                      "    if (offset > LAST_DAY) {",
+                      "        return; // the test below explains what to do",
+                      "    }",
+                      "",
+                      "    const day = new Date();",
+                      "    day.setUTCDate(day.getUTCDate() + offset);",
+                      "    const date = day.toISOString().slice(0, 10); // yyyy-MM-dd",
+                      "    pm.collectionVariables.set('paymentDate', date);",
+                      "",
+                      "    pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=2`, (error, response) => {",
+                      "        if (error || response.code !== 200) {",
+                      "            return; // the request itself will show the problem",
+                      "        }",
+                      "",
+                      "        if (!response.json().every(f => f.availability.isAvailable)) {",
+                      "            tryDay(offset + 1);",
+                      "        }",
+                      "    });",
+                      "}",
+                      "",
+                      "tryDay(FIRST_DAY);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201 Created', () => {",
+                      "    pm.expect(pm.response.code, 'If no free date was found, reset the database with: docker compose down -v').to.eql(201);",
+                      "    pm.collectionVariables.set('timeoutBookingId', pm.response.json().id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "2. Get a token: timeout card",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/mock/payments/v1/tokens",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cardNumber\": \"4000000000000408\",\n  \"expiryMonth\": 12,\n  \"expiryYear\": {{expiryYear}},\n  \"cvc\": \"123\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The provider charges this card, but answers too late."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Always in the future.",
+                      "pm.variables.set('expiryYear', new Date().getUTCFullYear() + 2);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                      "",
+                      "pm.test('Returns a token', () => {",
+                      "    const { token } = pm.response.json();",
+                      "    pm.expect(token).to.be.a('string').and.not.empty;",
+                      "    pm.collectionVariables.set('cardToken', token);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. 202: no answer in time",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{timeoutKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{timeoutBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "Takes 5 seconds on purpose: our API then stops waiting. The card may be charged or not, so the payment stays pending."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('timeoutKey', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                      "",
+                      "pm.test('The result is still unknown', () => {",
+                      "    const payment = pm.response.json();",
+                      "    pm.expect(payment.status).to.eql('pending');",
+                      "    pm.expect(payment.bookingStatus).to.eql('pending');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "4. 409: payment in progress",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{timeoutBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "A second payment with a new key could charge the customer twice, so it's refused."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('409 Conflict', () => pm.response.to.have.status(409));",
+                      "",
+                      "pm.test('Code is payment_in_progress', () => {",
+                      "    pm.expect(pm.response.json().code).to.eql('payment_in_progress');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "5. 201: same key again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{timeoutKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{timeoutBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The provider recognises the key and returns the original charge. The booking is confirmed and the card was charged once."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201 Created', () => pm.response.to.have.status(201));",
+                      "",
+                      "pm.test('Paid, booking confirmed', () => {",
+                      "    const payment = pm.response.json();",
+                      "    pm.expect(payment.status).to.eql('succeeded');",
+                      "    pm.expect(payment.bookingStatus).to.eql('confirmed');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "4. Provider error",
+          "description": "The provider keeps failing.",
+          "item": [
+            {
+              "name": "1. Create a booking",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/bookings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"flightId\": {{lakeFlightId}},\n  \"flightDate\": \"{{paymentDate}}\",\n  \"passengers\": 2,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The pre-request script finds a free date first."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Tries one day after another until every flight is available, and saves that date.",
+                      "const FIRST_DAY = 30;",
+                      "const LAST_DAY = 120;",
+                      "",
+                      "const baseUrl = pm.variables.get('baseUrl');",
+                      "const balloonId = pm.variables.get('blueLagoonId');",
+                      "",
+                      "function tryDay(offset) {",
+                      "    if (offset > LAST_DAY) {",
+                      "        return; // the test below explains what to do",
+                      "    }",
+                      "",
+                      "    const day = new Date();",
+                      "    day.setUTCDate(day.getUTCDate() + offset);",
+                      "    const date = day.toISOString().slice(0, 10); // yyyy-MM-dd",
+                      "    pm.collectionVariables.set('paymentDate', date);",
+                      "",
+                      "    pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=2`, (error, response) => {",
+                      "        if (error || response.code !== 200) {",
+                      "            return; // the request itself will show the problem",
+                      "        }",
+                      "",
+                      "        if (!response.json().every(f => f.availability.isAvailable)) {",
+                      "            tryDay(offset + 1);",
+                      "        }",
+                      "    });",
+                      "}",
+                      "",
+                      "tryDay(FIRST_DAY);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201 Created', () => {",
+                      "    pm.expect(pm.response.code, 'If no free date was found, reset the database with: docker compose down -v').to.eql(201);",
+                      "    pm.collectionVariables.set('errorBookingId', pm.response.json().id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "2. Get a token: provider error card",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/mock/payments/v1/tokens",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cardNumber\": \"4000000000000500\",\n  \"expiryMonth\": 12,\n  \"expiryYear\": {{expiryYear}},\n  \"cvc\": \"123\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The provider answers `500` when this card is charged."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Always in the future.",
+                      "pm.variables.set('expiryYear', new Date().getUTCFullYear() + 2);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('200 OK', () => pm.response.to.have.status(200));",
+                      "",
+                      "pm.test('Returns a token', () => {",
+                      "    const { token } = pm.response.json();",
+                      "    pm.expect(token).to.be.a('string').and.not.empty;",
+                      "    pm.collectionVariables.set('cardToken', token);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. 202: provider error",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{errorKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{errorBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "A `500` doesn't prove that nothing was charged, so it's treated as unknown, like a timeout."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('errorKey', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                      "",
+                      "pm.test('The result is still unknown', () => {",
+                      "    const payment = pm.response.json();",
+                      "    pm.expect(payment.status).to.eql('pending');",
+                      "    pm.expect(payment.bookingStatus).to.eql('pending');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "4. 202: same key again",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{errorKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{errorBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"{{cardToken}}\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "This provider error is permanent, so the result stays unknown."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('202 Accepted', () => pm.response.to.have.status(202));",
+                      "",
+                      "pm.test('The result is still unknown', () => {",
+                      "    const payment = pm.response.json();",
+                      "    pm.expect(payment.status).to.eql('pending');",
+                      "    pm.expect(payment.bookingStatus).to.eql('pending');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "5. Refused and invalid requests",
+          "description": "Invalid requests, and requests the provider refuses. Nothing is charged.",
+          "item": [
+            {
+              "name": "1. Create a booking",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/bookings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"flightId\": {{lakeFlightId}},\n  \"flightDate\": \"{{paymentDate}}\",\n  \"passengers\": 2,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The pre-request script finds a free date first."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Tries one day after another until every flight is available, and saves that date.",
+                      "const FIRST_DAY = 30;",
+                      "const LAST_DAY = 120;",
+                      "",
+                      "const baseUrl = pm.variables.get('baseUrl');",
+                      "const balloonId = pm.variables.get('blueLagoonId');",
+                      "",
+                      "function tryDay(offset) {",
+                      "    if (offset > LAST_DAY) {",
+                      "        return; // the test below explains what to do",
+                      "    }",
+                      "",
+                      "    const day = new Date();",
+                      "    day.setUTCDate(day.getUTCDate() + offset);",
+                      "    const date = day.toISOString().slice(0, 10); // yyyy-MM-dd",
+                      "    pm.collectionVariables.set('paymentDate', date);",
+                      "",
+                      "    pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=2`, (error, response) => {",
+                      "        if (error || response.code !== 200) {",
+                      "            return; // the request itself will show the problem",
+                      "        }",
+                      "",
+                      "        if (!response.json().every(f => f.availability.isAvailable)) {",
+                      "            tryDay(offset + 1);",
+                      "        }",
+                      "    });",
+                      "}",
+                      "",
+                      "tryDay(FIRST_DAY);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201 Created', () => {",
+                      "    pm.expect(pm.response.code, 'If no free date was found, reset the database with: docker compose down -v').to.eql(201);",
+                      "    pm.collectionVariables.set('refusedBookingId', pm.response.json().id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "2. 422: unknown token",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{refusedKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{refusedBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"tok_unknown\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The provider refuses the token. Nothing is charged."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('refusedKey', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));",
+                      "",
+                      "pm.test('Code is payment_refused', () => {",
+                      "    pm.expect(pm.response.json().code).to.eql('payment_refused');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "3. Create another booking",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/bookings",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"flightId\": {{lakeFlightId}},\n  \"flightDate\": \"{{paymentDate}}\",\n  \"passengers\": 2,\n  \"firstName\": \"Ana\",\n  \"lastName\": \"Anić\",\n  \"email\": \"ana@example.com\",\n  \"phoneNumber\": \"+381 64 111 2222\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "For the next request."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "// Tries one day after another until every flight is available, and saves that date.",
+                      "const FIRST_DAY = 30;",
+                      "const LAST_DAY = 120;",
+                      "",
+                      "const baseUrl = pm.variables.get('baseUrl');",
+                      "const balloonId = pm.variables.get('blueLagoonId');",
+                      "",
+                      "function tryDay(offset) {",
+                      "    if (offset > LAST_DAY) {",
+                      "        return; // the test below explains what to do",
+                      "    }",
+                      "",
+                      "    const day = new Date();",
+                      "    day.setUTCDate(day.getUTCDate() + offset);",
+                      "    const date = day.toISOString().slice(0, 10); // yyyy-MM-dd",
+                      "    pm.collectionVariables.set('paymentDate', date);",
+                      "",
+                      "    pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=2`, (error, response) => {",
+                      "        if (error || response.code !== 200) {",
+                      "            return; // the request itself will show the problem",
+                      "        }",
+                      "",
+                      "        if (!response.json().every(f => f.availability.isAvailable)) {",
+                      "            tryDay(offset + 1);",
+                      "        }",
+                      "    });",
+                      "}",
+                      "",
+                      "tryDay(FIRST_DAY);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('201 Created', () => {",
+                      "    pm.expect(pm.response.code, 'If no free date was found, reset the database with: docker compose down -v').to.eql(201);",
+                      "    pm.collectionVariables.set('otherBookingId', pm.response.json().id);",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "4. 422: key of another booking",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{refusedKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{otherBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"tok_unknown\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The key was already used to pay for the first booking."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('422 Unprocessable Entity', () => pm.response.to.have.status(422));",
+                      "",
+                      "pm.test('Code is idempotency_key_reused', () => {",
+                      "    pm.expect(pm.response.json().code).to.eql('idempotency_key_reused');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "5. 400: no Idempotency-Key",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/bookings/{{refusedBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"tok_unknown\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The header is required."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                      "",
+                      "pm.test('Names the missing header', () => {",
+                      "    pm.expect(pm.response.json().errors).to.have.property('idempotencyKey');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "6. 400: no token",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/{{refusedBookingId}}/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The token is required."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                      "",
+                      "pm.test('Names the missing field', () => {",
+                      "    pm.expect(pm.response.json().errors).to.have.property('token');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "7. 404: unknown booking",
+              "request": {
+                "method": "POST",
+                "header": [
+                  { "key": "Idempotency-Key", "value": "{{idempotencyKey}}" }
+                ],
+                "url": "{{baseUrl}}/bookings/999999/payments",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"token\": \"tok_unknown\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "Paying for a booking that doesn't exist."
+              },
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set('idempotencyKey', pm.variables.replaceIn('{{$guid}}'));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('404 Not Found', () => pm.response.to.have.status(404));"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "8. 400: unknown card (payment provider)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/mock/payments/v1/tokens",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cardNumber\": \"1234123412341234\",\n  \"expiryMonth\": 12,\n  \"expiryYear\": 2020,\n  \"cvc\": \"123\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "The provider only knows its test cards, so there is no token to pay with."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                      "",
+                      "pm.test('Code is invalid_number', () => {",
+                      "    pm.expect(pm.response.json().errorCode).to.eql('invalid_number');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            },
+            {
+              "name": "9. 400: expired card (payment provider)",
+              "request": {
+                "method": "POST",
+                "header": [],
+                "url": "{{baseUrl}}/mock/payments/v1/tokens",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"cardNumber\": \"4242424242424242\",\n  \"expiryMonth\": 1,\n  \"expiryYear\": 2020,\n  \"cvc\": \"123\"\n}",
+                  "options": { "raw": { "language": "json" } }
+                },
+                "description": "A known card that has expired."
+              },
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('400 Bad Request', () => pm.response.to.have.status(400));",
+                      "",
+                      "pm.test('Code is invalid_expiry', () => {",
+                      "    pm.expect(pm.response.json().errorCode).to.eql('invalid_expiry');",
+                      "});"
+                    ]
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

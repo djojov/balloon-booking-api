@@ -1,0 +1,18 @@
+$kind: http-request
+name: "5. Unavailable: provider error"
+description: The provider answers `500`.
+url: "{{baseUrl}}/balloons/{{reviewsServerErrorId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK, although the provider failed', () => pm.response.to.have.status(200));
+
+      pm.test('Reviews are unavailable, with the profile link', () => {
+          const { reviews } = pm.response.json();
+          pm.expect(reviews.status).to.eql('unavailable');
+          pm.expect(reviews.profileUrl).to.be.a('string');
+          pm.expect(reviews.items).to.be.empty;
+      });
+    language: text/javascript
+order: 5000

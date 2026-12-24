@@ -1,0 +1,6 @@
+$kind: collection
+description: |-
+  Reviews come from a mocked external provider. Every status the balloon details can show, including each way the provider can fail. A failing provider never fails the balloon details: the response is still `200`.
+
+  Send the first request before the others: it looks up the balloon ids.
+order: 2000

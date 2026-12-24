@@ -1,0 +1,16 @@
+$kind: http-request
+description: All balloons on the platform. The next requests use "Sunrise Valley".
+url: "{{baseUrl}}/balloons"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('Sunrise Valley is listed', () => {
+          const balloon = pm.response.json().find(b => b.title === 'Sunrise Valley');
+          pm.expect(balloon).to.be.an('object');
+          pm.collectionVariables.set('balloonId', balloon.id);
+      });
+    language: text/javascript
+order: 1000

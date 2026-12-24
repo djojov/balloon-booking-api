@@ -1,0 +1,22 @@
+$kind: http-request
+name: "6. Unavailable: provider too slow"
+description: The provider takes 10 seconds, but our API gives up after 3. This request is slow on purpose.
+url: "{{baseUrl}}/balloons/{{reviewsTimeoutId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK, although the provider failed', () => pm.response.to.have.status(200));
+
+      pm.test('Reviews are unavailable, with the profile link', () => {
+          const { reviews } = pm.response.json();
+          pm.expect(reviews.status).to.eql('unavailable');
+          pm.expect(reviews.profileUrl).to.be.a('string');
+          pm.expect(reviews.items).to.be.empty;
+      });
+
+      pm.test('The API did not wait for the provider', () => {
+          pm.expect(pm.response.responseTime).to.be.below(8000);
+      });
+    language: text/javascript
+order: 6000

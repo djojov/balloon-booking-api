@@ -2,8 +2,6 @@
 
 Backend for a hot-air balloon ride booking platform. Customers browse balloons and their flights, check availability for a date and group size, book a flight and pay for it. No UI: everything runs through the API.
 
-> 🚧 Work in progress. Browsing, availability, booking and payment work; the Postman collection comes next.
-
 ## Features
 
 - List balloons and view balloon details, including reviews from an external provider (mocked TrustPilot)
@@ -109,6 +107,28 @@ The payment provider is mocked. Send a card to `POST /mock/payments/v1/tokens` t
 | `4000000000009995` | declined, insufficient funds |
 | `4000000000000500` | provider error, nothing is charged |
 | `4000000000000408` | charged, but the provider answers too late |
+
+## Postman collection
+
+Import [`postman/balloon-booking-api.postman_collection.json`](postman/balloon-booking-api.postman_collection.json) into Postman, with the project running. Run a folder with Postman's collection runner, or send its requests one by one from top to bottom. Ids, dates and tokens are passed on automatically, and each request has checks on its response.
+
+| Folder | Shows |
+|---|---|
+| 1. Happy path | the full flow, from browsing to a paid booking |
+| 2. Reviews | available, not linked, and a provider that fails or is too slow |
+| 3. Availability | every reason a flight can be unavailable |
+| 4. Booking errors | invalid input, unknown ids, broken flight rules and conflicts |
+| 5. Payment cases | declines, a timeout, provider errors, retries and refused requests |
+
+To run everything from the command line (PowerShell, macOS or Linux), without installing Postman:
+
+```
+docker run --rm --add-host=host.docker.internal:host-gateway -v "${PWD}/postman:/etc/newman" postman/newman:6-alpine run balloon-booking-api.postman_collection.json --env-var baseUrl=http://host.docker.internal:8080
+```
+
+- If you changed `API_PORT`, change the port here and in the collection's `baseUrl` variable.
+- The collection can be run repeatedly, because it looks for free dates itself. Only the pilot's day off comes from the demo data, 10 days after the database was created. Once that day has passed, start fresh with `docker compose down -v`.
+- Two requests are slow on purpose (3 and 5 seconds): they show a provider that doesn't answer in time.
 
 ## Tests
 

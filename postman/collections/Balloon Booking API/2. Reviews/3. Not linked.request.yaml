@@ -1,0 +1,17 @@
+$kind: http-request
+description: The balloon has no review profile, so the provider isn't called.
+url: "{{baseUrl}}/balloons/{{reviewsNotLinkedId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('No review profile', () => {
+          const { reviews } = pm.response.json();
+          pm.expect(reviews.status).to.eql('not_linked');
+          pm.expect(reviews.profileUrl).to.be.null;
+          pm.expect(reviews.items).to.be.empty;
+      });
+    language: text/javascript
+order: 3000

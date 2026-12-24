@@ -146,7 +146,7 @@ Seeding is configured only when the environment is Development. A production dat
 
 ### Relative dates in the seed
 
-Days off and bookings are relative to the day of seeding (today + 7, today + 10, …), so the demo scenarios stay in the future whenever the project is run. The Postman collection computes its dates the same way. Dates are fixed once the database is created, so a long-lived volume slowly drifts into the past; `down -v` refreshes it.
+Days off and bookings are relative to the day of seeding (today + 7, today + 10, …), so the demo scenarios stay in the future whenever the project is run. Dates are fixed once the database is created, so a long-lived volume slowly drifts into the past; `down -v` refreshes it.
 
 ### The seed covers every availability case
 
@@ -435,3 +435,21 @@ An active booking is `confirmed`, or `pending` with `expires_at` in the future. 
 
 Expired holds and two customers racing for one day depend on a Postgres partial index, so an in-memory database would prove nothing. `Testcontainers.PostgreSql` starts a temporary Postgres, applies the real migrations and removes it afterwards. The cost is that `dotnet test` needs Docker running, which the project needs anyway.
 The race test holds a rival's insert uncommitted until ours is waiting on it, so it hits the index every time instead of depending on luck. The Postgres setup is shared with the app (`UseAppDatabase`), so the tests can't use a different mapping.
+
+### The Postman collection shows every case, not only successes
+
+One folder per topic, with the happy path first, so the main journey can be followed without the error cases in between. Failures are included because the brief asks for mocks with realistic success and failure cases.
+Three payment errors are only described: `booking_expired` and `day_lost` need a 15-minute hold to run out, and `booking_cancelled` needs a cancel endpoint. Rejected: test-only endpoints or a shorter hold just for the demo.
+
+### The collection is a single exported JSON file
+
+`postman/balloon-booking-api.postman_collection.json` (format v2.1) is one file to import, and Newman can run it from the command line. Rejected: Postman's folder format, which gives nicer git diffs but depends more on the Postman version.
+
+### The collection finds its dates at run time
+
+A script looks for the first free day, starting 30 days ahead, so the collection can be run repeatedly on the same database. Rejected: the seed's fixed offsets (today + 7, …). They drift once the database is a day old, and a second run would find its own booking on that day.
+The search runs in the pre-request script of the availability request, so it also works when requests are sent one by one, not only in a full run.
+
+### Newman runs through Docker
+
+Docker is needed anyway, so the collection can be run from the command line without installing Node. A GitHub Actions run was left out, because the brief doesn't ask for it.

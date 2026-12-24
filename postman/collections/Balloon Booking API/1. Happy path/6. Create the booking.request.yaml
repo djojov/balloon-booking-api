@@ -1,0 +1,30 @@
+$kind: http-request
+description: Creates a pending booking, which holds the day for 15 minutes.
+url: "{{baseUrl}}/bookings"
+method: POST
+body:
+  type: json
+  content: |-
+    {
+      "flightId": {{flightId}},
+      "flightDate": "{{flightDate}}",
+      "passengers": {{passengers}},
+      "firstName": "Ana",
+      "lastName": "Anić",
+      "email": "ana@example.com",
+      "phoneNumber": "+381 64 111 2222"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('201 Created', () => pm.response.to.have.status(201));
+
+      pm.test('Is pending, with a hold deadline and the right price', () => {
+          const booking = pm.response.json();
+          pm.expect(booking.status).to.eql('pending');
+          pm.expect(new Date(booking.expiresAt)).to.be.above(new Date());
+          pm.expect(booking.totalPrice).to.eql(Number(pm.collectionVariables.get('totalPrice')));
+          pm.collectionVariables.set('bookingId', booking.id);
+      });
+    language: text/javascript
+order: 6000

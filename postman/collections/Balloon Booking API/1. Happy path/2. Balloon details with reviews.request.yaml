@@ -1,0 +1,17 @@
+$kind: http-request
+description: Description, pilot, photos and the reviews fetched from the mocked review provider.
+url: "{{baseUrl}}/balloons/{{balloonId}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('Has photos and reviews', () => {
+          const balloon = pm.response.json();
+          pm.expect(balloon.photoUrls).to.not.be.empty;
+          pm.expect(balloon.reviews.status).to.eql('available');
+          pm.expect(balloon.reviews.items).to.not.be.empty;
+      });
+    language: text/javascript
+order: 2000

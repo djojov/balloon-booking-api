@@ -1,0 +1,60 @@
+$kind: http-request
+description: |-
+  The same list, with availability for a date and group size.
+
+  The pre-request script finds a free date first, starting 30 days from now, so earlier runs don't get in the way.
+url: "{{baseUrl}}/balloons/{{balloonId}}/flights?date={{flightDate}}&passengers={{passengers}}"
+method: GET
+queryParams:
+  date: "{{flightDate}}"
+  passengers: "{{passengers}}"
+scripts:
+  - type: beforeRequest
+    code: |-
+      // Tries one day after another until the flight is available, and saves that date.
+      const FIRST_DAY = 30;
+      const LAST_DAY = 120;
+
+      const baseUrl = pm.variables.get('baseUrl');
+      const balloonId = pm.variables.get('balloonId');
+      const flightId = Number(pm.variables.get('flightId'));
+      const passengers = pm.variables.get('passengers');
+
+      function tryDay(offset) {
+          if (offset > LAST_DAY) {
+              throw new Error('No free date found. Reset the database with: docker compose down -v');
+          }
+
+          const day = new Date();
+          day.setUTCDate(day.getUTCDate() + offset);
+          const date = day.toISOString().slice(0, 10); // yyyy-MM-dd
+
+          // Also what the request shows if the search stops here.
+          pm.collectionVariables.set('flightDate', date);
+
+          pm.sendRequest(`${baseUrl}/balloons/${balloonId}/flights?date=${date}&passengers=${passengers}`, (error, response) => {
+              if (error || response.code !== 200) {
+                  return; // the request itself will show the problem
+              }
+
+              const flight = response.json().find(f => f.id === flightId);
+              if (flight && !flight.availability.isAvailable) {
+                  tryDay(offset + 1);
+              }
+          });
+      }
+
+      tryDay(FIRST_DAY);
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test('200 OK', () => pm.response.to.have.status(200));
+
+      pm.test('The flight is available', () => {
+          const flightId = Number(pm.collectionVariables.get('flightId'));
+          const flight = pm.response.json().find(f => f.id === flightId);
+          pm.expect(flight.availability.isAvailable).to.be.true;
+          pm.expect(flight.availability.reasons).to.be.empty;
+      });
+    language: text/javascript
+order: 5000
