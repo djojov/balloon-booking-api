@@ -210,6 +210,24 @@ The index can't look at the clock, so an expired hold for that balloon and day i
 
 Two simultaneous first bookings with the same email would both find no customer, and the second insert would fail on the unique email. `INSERT ... ON CONFLICT (email) DO NOTHING`, followed by a select, handles that without a retry. EF Core has no equivalent, so it's the one raw SQL statement here; the values are sent as parameters.
 
+### Card details go to the provider, we only get a token
+
+The customer sends the card to the provider, gets a token and sends us only the token, as with Stripe. Our API never sees a card number, so it can't leak or log one, and stays out of most of the card security rules (PCI DSS). It costs one more call in the Postman walkthrough. Rejected: raw card details to our API, which is fewer calls but something a real system avoids.
+
+### The payment provider mock
+
+Real HTTP endpoints in the same app, like the review mock: `POST /mock/payments/v1/tokens` and `POST /mock/payments/v1/charges`. A declined charge is a `402` with a decline code. The test card decides the outcome, so every case can be shown on demand; any other number is rejected.
+A real integration would test against the provider's own test mode (Stripe has one). It needs an account and network access, while the brief asks for a mock and a project that runs with one command.
+
+### A timeout means "unknown", not "failed"
+
+The timeout card is charged before the mock starts its slow answer. The caller gives up without knowing the result, which is the hard case in real payments. Repeating the request with the same idempotency key returns the original charge at once. A mock that times out without charging would hide the problem idempotency keys exist for.
+The key also covers declined charges (paying again needs a new key), and reusing a key for another card or amount is refused.
+
+### The mock remembers charges in memory
+
+They are lost when the app restarts. Keeping them in our database would mix the provider's data with ours; a real provider has its own storage.
+
 ## Customers
 
 ### Customers are matched by email

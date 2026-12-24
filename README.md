@@ -74,6 +74,22 @@ To book a flight:
 
 If the flight can't be booked, the response is `409` (the day is taken or the pilot is off) or `422` (group size or season), with the same `reasons` as above.
 
+### Test cards
+
+The payment provider is mocked. Send a card to `POST /mock/payments/v1/tokens` to get a token (any future expiry date and any 3-digit `cvc`):
+
+```json
+{ "cardNumber": "4242424242424242", "expiryMonth": 12, "expiryYear": 2030, "cvc": "123" }
+```
+
+| Card number | What happens when it's charged |
+|---|---|
+| `4242424242424242` | succeeds |
+| `4000000000000002` | declined |
+| `4000000000009995` | declined, insufficient funds |
+| `4000000000000500` | provider error, nothing is charged |
+| `4000000000000408` | charged, but the provider answers too late |
+
 ## Tests
 
 You need the .NET 10 SDK, and Docker running (the booking tests start a temporary PostgreSQL):

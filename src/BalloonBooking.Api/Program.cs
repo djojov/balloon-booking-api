@@ -6,6 +6,7 @@ using BalloonBooking.Api.Features.Balloons;
 using BalloonBooking.Api.Features.Bookings;
 using BalloonBooking.Api.Features.Flights;
 using BalloonBooking.Api.Integrations.Reviews;
+using BalloonBooking.Api.Mocks.Payments;
 using BalloonBooking.Api.Mocks.Trustpilot;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
@@ -60,6 +61,12 @@ builder.Services.AddHttpClient<ReviewsClient>((serviceProvider, client) =>
     client.Timeout = TimeSpan.FromSeconds(options.TimeoutSeconds);
 });
 
+// The mocked payment provider's memory; its endpoints are mapped only in Development.
+if (builder.Environment.IsDevelopment())
+{
+    builder.Services.AddSingleton<PaymentMockCharges>();
+}
+
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<AppDbContext>("database");
 
@@ -106,8 +113,9 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
     app.MapScalarApiReference(); // browsable API docs at /scalar
 
-    // Mocked third-party provider, called by our own client over HTTP.
+    // Mocked third-party providers, called over HTTP like the real ones.
     app.MapTrustpilotMock();
+    app.MapPaymentMock();
 }
 
 app.MapHealthChecks("/health");
