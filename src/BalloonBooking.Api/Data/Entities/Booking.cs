@@ -14,6 +14,11 @@ public class Booking : Entity
     /// <summary>Price snapshot at booking time.</summary>
     public decimal TotalPrice { get; set; }
 
+    // Contact details as entered for this booking; the customer's own row may differ.
+    public required string ContactFirstName { get; set; }
+    public required string ContactLastName { get; set; }
+    public required string ContactPhoneNumber { get; set; }
+
     public BookingStatus Status { get; set; }
 
     /// <summary>Hold deadline while the booking is pending.</summary>

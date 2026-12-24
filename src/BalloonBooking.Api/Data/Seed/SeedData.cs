@@ -307,6 +307,9 @@ public static class SeedData
                     FlightDate = today.AddDays(7),
                     Passengers = 2,
                     TotalPrice = 300.00m,
+                    ContactFirstName = "Jana",
+                    ContactLastName = "Marković",
+                    ContactPhoneNumber = "+381 64 123 4567",
                     Status = BookingStatus.Confirmed,
                     Payments =
                     [
@@ -326,6 +329,9 @@ public static class SeedData
                     FlightDate = today.AddDays(5),
                     Passengers = 3,
                     TotalPrice = 450.00m,
+                    ContactFirstName = "Jana",
+                    ContactLastName = "Marković",
+                    ContactPhoneNumber = "+381 64 123 4567",
                     Status = BookingStatus.Cancelled,
                     Payments =
                     [

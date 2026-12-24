@@ -187,8 +187,14 @@ Each payment request carries a client-generated UUID in an `Idempotency-Key` hea
 
 ### Customers are matched by email
 
-There is no authentication, so a customer is identified by email (unique). Booking again with the same email reuses the existing customer.
+There is no authentication, so a customer is identified by email (unique). Booking again with the same email reuses the existing customer, whose details are never updated by a booking (see below).
 With real authentication this would be replaced by the authenticated user's identity.
+
+### Contact details are stored on each booking
+
+`bookings` has its own `contact_first_name`, `contact_last_name` and `contact_phone_number`: what the customer entered for that booking, like the price snapshot. Someone can book again with the same email but another phone number, and the pilot needs the number given for that flight. The customer row keeps the details from the first booking. The email isn't copied, because it's how the customer is found, so it's always the same.
+Rejected: keeping only the customer's details (the new phone number would be silently lost) and overwriting them (it would change the contact on earlier bookings, and without authentication anyone who knows an email could change that customer's details).
+The generated migration was edited by hand: it adds the columns as nullable, copies the details of existing bookings from `customers`, then makes them `NOT NULL`. As generated, existing bookings would have got empty strings.
 
 ## API endpoints
 

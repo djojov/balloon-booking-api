@@ -14,6 +14,11 @@ public class BookingConfiguration : IEntityTypeConfiguration<Booking>
             t.HasCheckConstraint("ck_bookings_total_price", "total_price >= 0");
         });
 
+        // Same limits as on customers.
+        builder.Property(b => b.ContactFirstName).HasMaxLength(100);
+        builder.Property(b => b.ContactLastName).HasMaxLength(100);
+        builder.Property(b => b.ContactPhoneNumber).HasMaxLength(32);
+
         builder.HasOne(b => b.Customer)
             .WithMany(c => c.Bookings)
             .HasForeignKey(b => b.CustomerId)
