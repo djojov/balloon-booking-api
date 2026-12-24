@@ -5,6 +5,7 @@ using BalloonBooking.Api.Data.Seed;
 using BalloonBooking.Api.Features.Balloons;
 using BalloonBooking.Api.Features.Bookings;
 using BalloonBooking.Api.Features.Flights;
+using BalloonBooking.Api.Features.Payments;
 using BalloonBooking.Api.Integrations.Payments;
 using BalloonBooking.Api.Integrations.Reviews;
 using BalloonBooking.Api.Mocks.Payments;
@@ -44,6 +45,7 @@ builder.Services.AddOptions<BookingOptions>()
     .ValidateOnStart();
 
 builder.Services.AddScoped<BookingService>();
+builder.Services.AddScoped<PaymentService>();
 
 // Review provider: options validated at startup, so a missing or broken URL fails fast
 // instead of on the first balloon detail.
@@ -137,5 +139,6 @@ app.MapHealthChecks("/health");
 app.MapBalloonEndpoints();
 app.MapFlightEndpoints();
 app.MapBookingEndpoints();
+app.MapPaymentEndpoints();
 
 app.Run();

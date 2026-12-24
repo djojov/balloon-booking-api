@@ -396,6 +396,11 @@ namespace BalloonBooking.Api.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("ix_payments_idempotency_key");
 
+                    b.HasIndex(new[] { "BookingId" }, "ActivePayment")
+                        .IsUnique()
+                        .HasDatabaseName("ix_payments_booking_id_active")
+                        .HasFilter("status IN ('pending', 'succeeded')");
+
                     b.ToTable("payments", null, t =>
                         {
                             t.HasCheckConstraint("ck_payments_amount", "amount > 0");

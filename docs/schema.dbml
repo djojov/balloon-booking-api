@@ -160,6 +160,11 @@ Table payments {
   created_at timestamptz [not null]
   updated_at timestamptz [not null]
 
+  indexes {
+    booking_id
+    booking_id [unique, name: 'ix_payments_booking_id_active', note: 'partial: WHERE status IN (pending, succeeded)']
+  }
+
   Note: 'CHECK amount > 0'
 }
 

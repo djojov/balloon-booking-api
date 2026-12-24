@@ -18,5 +18,14 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasIndex(p => p.IdempotencyKey).IsUnique();
+
+        // For the foreign key. Declared explicitly because the partial index below doesn't cover every row.
+        builder.HasIndex(p => p.BookingId);
+
+        // One payment per booking that charged the card or still might. Declined/failed ones don't count.
+        builder.HasIndex(p => p.BookingId, "ActivePayment")
+            .HasDatabaseName("ix_payments_booking_id_active")
+            .IsUnique()
+            .HasFilter("status IN ('pending', 'succeeded')");
     }
 }

@@ -181,7 +181,7 @@ Prices and amounts are `decimal(10,2)` everywhere (C# `decimal`, Postgres `numer
 
 ### Idempotent payments
 
-Each payment request carries a client-generated UUID in an `Idempotency-Key` header, stored uniquely on `payments`. A repeated request (double click, client retry) returns the existing payment and doesn't charge twice.
+Each payment request carries a client-generated UUID in an `Idempotency-Key` header, stored uniquely on `payments`. A repeated request (double click, client retry) returns the existing payment and doesn't charge twice. If that payment is still `pending`, its result was never learned, so the provider is asked again with the same key.
 
 ### Flights can't be free
 
@@ -237,6 +237,30 @@ The client reports `Unknown` and the caller repeats the payment with the same ke
 ### The payment client is also tested against the mock
 
 Besides the fake `HttpMessageHandler` tests, a few tests run the client against the mock over real HTTP. They have separate records for the same JSON, so only running them together shows that they match.
+
+### Paying happens in three parts
+
+`PaymentService` saves the payment as `pending`, charges the card, then saves the result and confirms the booking. The charge runs outside any database transaction, so a slow provider never keeps rows locked. If the app stops in between, the payment stays `pending` and a repeated request picks it up.
+Once the charge starts, the customer closing the page no longer cancels anything: the card may be charged, so the result has to be saved.
+Requests for the same booking take turns with a row lock (`SELECT ... FOR UPDATE`, raw SQL because EF Core has no equivalent).
+
+### One active payment per booking
+
+An idempotency key only stops repeats of the same request. Two payments with different keys could both charge one booking, so a partial unique index allows one `pending` or `succeeded` payment per booking. The service checks this first and answers `payment_in_progress` or `already_paid`; the index is the guarantee behind it.
+
+### Starting a payment extends the hold
+
+At least 5 minutes (`Bookings:PaymentHoldMinutes`) are left when a payment starts, so nobody can take the day during the charge or the first retries. Repeating a payment doesn't extend it again.
+
+### A payment that succeeds after the hold ended
+
+If nobody else booked the day, the booking is still `pending` in the database and gets confirmed. If someone did, it was marked `expired`: the payment is saved as `succeeded`, an error is logged for a manual refund, and the customer gets `409` with `day_lost`. It stays that way even if the other booking expires later, which keeps the rule simple. Automatic refunds are out of scope.
+A customer who never repeats a payment with an unknown result may have been charged without us knowing. A real integration would close that gap with the provider's webhooks or a job that checks old pending payments.
+
+### Status codes for payments
+
+`201`: paid and confirmed. `202`: the result is unknown, repeat with the same key. `402`: declined. `422`: the provider refused the request, or the key belongs to another booking. `409`: the booking is expired, cancelled or already paid, or another payment is in progress. Every error has a `code`, because one status can have several causes. Rejected: always `201` with a status in the body, where a client could mistake a decline for a success.
+A repeated request is answered from what is stored, so it gets the same answer. The provider's decline code (e.g. `insufficient_funds`) isn't stored, so it isn't returned.
 
 ### The mock remembers charges in memory
 
